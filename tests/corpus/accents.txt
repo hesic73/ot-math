@@ -1,0 +1,42 @@
+# Math accents, wide accents, stacked accents.
+\hat{a}
+\check{a}
+\tilde{a}
+\acute{a}
+\grave{a}
+\dot{a}
+\ddot{a}
+\dddot{a}
+\ddddot{a}
+\breve{a}
+\bar{a}
+\vec{a}
+\mathring{a}
+\hat{A} \hat{i} \hat{\imath} \vec{\jmath}
+\widehat{abc}
+\widehat{xyzwvu}
+\widetilde{abc}
+\widetilde{xyzwvu}
+\overline{abc}
+\underline{abc}
+\overline{\overline{x}}
+\hat{\hat{x}}
+\tilde{\hat{x}}
+\vec{v}_i^2
+\dot{x}^2
+\hat{x}_i
+\bar{X}_n
+\overrightarrow{AB}
+\overleftarrow{AB}
+\overleftrightarrow{AB}
+\underrightarrow{AB}
+\underleftarrow{AB}
+\underleftrightarrow{AB}
+\widehat{f}(\xi)
+\overline{z_1 + z_2} = \overline{z_1} + \overline{z_2}
+\bar{\mathbf{x}}
+\hat{\boldsymbol{\theta}}
+\dot{\vec{r}}
+\tilde{\mathcal{O}}
+@inline \hat{x} + \bar{y} + \vec{z}
+@inline \widetilde{abc}

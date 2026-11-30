@@ -1,0 +1,28 @@
+# User macro definitions. Each formula is independent: definitions must not leak between lines.
+\newcommand{\R}{\mathbb{R}} \R^n
+\newcommand{\norm}[1]{\left\| #1 \right\|} \norm{x} + \norm{\frac{a}{b}}
+\newcommand{\ip}[2]{\langle #1, #2 \rangle} \ip{u}{v}
+\newcommand{\pd}[2][]{\frac{\partial^{#1}}{\partial #2}} \pd{x} + \pd[2]{y}
+\newcommand{\vect}[1][x]{\mathbf{#1}} \vect + \vect[y]
+\newcommand\abs[1]{\lvert #1 \rvert} \abs{-3} = 3
+\renewcommand{\vec}[1]{\mathbf{#1}} \vec{v}
+\newcommand{\E}{\mathbb{E}} \E[X] = \sum_x x\,p(x)
+\newcommand{\set}[1]{\{#1\}} \set{1,2,3}
+\def\foo{x+y} \foo^2
+\def\pair#1#2{(#1,#2)} \pair{a}{b}
+\def\sq#1{#1^2} \sq{a} + \sq{b} = \sq{c}
+\def\delim#1|#2|{\left|#1\right|_{#2}} \delim x+y|p|
+\let\originalalpha\alpha \let\alpha\beta \alpha \originalalpha
+\let\to\mapsto x \to y
+\newcommand{\twice}[1]{#1#1} \twice{\twice{a}}
+\newcommand{\A}{a} \newcommand{\B}{\A\A} \newcommand{\C}{\B\B} \C
+\def\x{y} \def\y{\x\x} \y
+\newcommand{\mysum}{\sum_{i=1}^n} \mysum x_i
+\newcommand{\diff}{\mathop{}\!\mathrm{d}} \int f(x) \diff x
+\newcommand{\T}{^\top} A\T B
+\newcommand{\half}{\frac{1}{2}} \half + \half = 1
+\newcommand{\bra}[1]{\langle #1 |} \bra{\psi}
+\DeclareMathOperator{\Tr}{Tr} \Tr(AB)
+\newenvironment{mymat}{\begin{pmatrix}}{\end{pmatrix}} \begin{mymat} a & b \\ c & d \end{mymat}
+\newcommand{\hash}{\#} \hash
+@inline \newcommand{\N}{\mathbb{N}} n \in \N

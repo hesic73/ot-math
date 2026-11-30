@@ -1,0 +1,49 @@
+# Assorted amsmath features.
+\sideset{}{'}\sum_{n<k} a_n
+\sideset{_a^b}{_c^d}\prod
+\sideset{}{^*}\bigcup_{i} A_i
+\binom{n}{k}
+\dbinom{n}{k}
+\tbinom{n}{k}
+\binom{n}{k} = \binom{n-1}{k-1} + \binom{n-1}{k}
+\genfrac{\langle}{\rangle}{0pt}{}{n}{k}
+\genfrac{}{}{2pt}{}{a}{b}
+\cfrac{a}{b+\cfrac{c}{d}}
+\dfrac{1}{2} \tfrac{1}{2} \frac{1}{2}
+a \equiv b \pmod{m}
+a \equiv b \pmod m
+a \bmod b
+a \equiv b \pod{m}
+\gcd(a, b) = 1
+\lim_{x\to\infty} f(x)
+\sup_{x\in S} f(x)
+\max\{a, b\}
+\overline{AB}
+\underline{\text{important}}
+\overline{\underline{x}}
+\not\equiv \not\approx \not\exists
+\mathstrut x
+\sqrt{\mathstrut x}
+\strut x
+\displaystyle \sum_{i} x_i
+\textstyle \sum_{i} x_i
+\scriptstyle \sum_{i} x_i
+\scriptscriptstyle \sum_{i} x_i
+\displaystyle\frac{1}{2} \textstyle\frac{1}{2} \scriptstyle\frac{1}{2} \scriptscriptstyle\frac{1}{2}
+{\displaystyle x^2} {\scriptstyle x^2}
+\big( \Big( \bigg( \Bigg(
+\bigl( \bigr) \Bigl[ \Bigr] \biggl\{ \biggr\} \Biggl\langle \Biggr\rangle
+\bigm| \Bigm| \biggm| \Biggm|
+\left( x \bigm| y \right)
+\big/ \Big/ \bigg/ \Bigg/
+\dots \dotsb \dotsc \dotsi \dotsm \dotso
+# \hdotsfor and \intertext are not implemented by MathJax 3.2:
+#   \begin{pmatrix} a & b & c \\ \hdotsfor{3} \\ d & e & f \end{pmatrix}
+#   \begin{align} a &= b \intertext{and} c &= d \end{align}
+\smash{\displaystyle\sum_{i=0}^{n}} x
+x \overset{!}{=} 0
+\mathrm{const.}
+\tbinom{n}{k}^2
+@inline \binom{n}{k}
+@inline \sideset{}{'}\sum_{n} a_n
+@inline \displaystyle \sum_{i=1}^n x_i

@@ -1,0 +1,25 @@
+# Square roots and n-th roots.
+\sqrt{x}
+\sqrt{2}
+\sqrt{x^2+y^2}
+\sqrt[3]{x}
+\sqrt[n]{x}
+\sqrt[n+1]{a_{n}}
+\sqrt{\sqrt{\sqrt{x}}}
+\sqrt{1+\sqrt{1+\sqrt{1+x}}}
+\sqrt{\frac{a}{b}}
+\sqrt{\frac{\frac{a}{b}}{\frac{c}{d}}}
+\sqrt{\dfrac{1}{2}}
+\sqrt{y}\sqrt{x}\sqrt{g}
+\sqrt{\int_0^1 f(x)^2\,dx}
+\sqrt{\sum_{i=1}^n x_i^2}
+\sqrt{\begin{matrix}a&b\\c&d\end{matrix}}
+\sqrt[\uproot{2}\leftroot{-1}3]{x}
+\sqrt[3]{\frac{x}{y}}
+\root 3 \of {x}
+\sqrt{x}^{2}
+\sqrt{\mathstrut a}+\sqrt{\mathstrut b}
+\sqrt{a}\,\sqrt{b}
+@inline \sqrt{x}
+@inline \sqrt[3]{2}
+@inline \sqrt{\frac{1}{2}}

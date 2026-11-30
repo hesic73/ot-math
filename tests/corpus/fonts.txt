@@ -1,0 +1,43 @@
+# Math alphabets and font commands.
+\mathbb{R} \mathbb{N} \mathbb{Z} \mathbb{Q} \mathbb{C}
+\mathbb{ABCDEFGHIJKLMNOPQRSTUVWXYZ}
+\mathbbm{1}_{A}(x)
+\mathbbm{E}[X]
+\mathcal{ABCDEFGHIJKLMNOPQRSTUVWXYZ}
+\mathcal{L}(\theta)
+\mathscr{ABCDEFGHIJKLM}
+\mathscr{F}\{f\}
+\mathfrak{ABCDEFGHIJKLMNOPQRSTUVWXYZ}
+\mathfrak{g} \mathfrak{sl}_2 \mathfrak{so}(n)
+\mathsf{ABC\,abc\,123}
+\mathtt{ABC\,abc\,123}
+\mathrm{ABC\,abc\,123}
+\mathbf{ABC\,abc\,123}
+\mathit{ABC\,abc\,123}
+\mathit{diff} \neq diff
+\mathrm{d}x
+\mathbf{v} \cdot \mathbf{w}
+\boldsymbol{\alpha\beta\gamma\Gamma}
+\boldsymbol{x} + \boldsymbol{\mu}
+\bm{x}^\top \bm{\Sigma}^{-1} \bm{x}
+\bm{\theta}_{t+1} = \bm{\theta}_t - \eta \nabla \mathcal{L}
+\mathbf{\Omega} \mathbf{\omega}
+\operatorname{Tr}(A)
+\operatorname{rank} A + \operatorname{null} A = n
+\operatorname{sgn}(x) \operatorname{erf}(x)
+\operatorname*{ess\,sup}_{x} f(x)
+\operatorname{softmax}(z)_i
+\sin x \cos y \tan z \log n \ln x \exp t
+\arcsin \arccos \arctan \sinh \cosh \tanh \coth \sec \csc \cot
+\ker f \dim V \deg p \hom(A,B) \arg z
+\mathrm{e}^{\mathrm{i}\pi}
+\mathsf{Set} \to \mathsf{Grp}
+\mathbf{1} \mathbb{1}
+{\rm abc} {\bf abc} {\it abc} {\sf abc} {\tt abc} {\cal ABC}
+\mathbf{\mathit{x}}
+\mathrm{\mathbf{x}}
+\mathnormal{abc}
+\pmb{x}
+\mathbb{F}_q[x]
+@inline \mathbb{R}^n \to \mathbb{R}
+@inline \bm{x} \in \mathbb{R}^d

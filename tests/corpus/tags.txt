@@ -1,0 +1,21 @@
+# Equation tags, labels, references.
+E = mc^2 \tag{1}
+E = mc^2 \tag{1.2a}
+E = mc^2 \tag*{*}
+E = mc^2 \tag*{(A)}
+a = b \tag{$\star$}
+x + y = z \tag{Lemma}
+a = b \label{eq:ab}
+a = b \label{eq:ab} \tag{2}
+\begin{align} a &= b \label{eq:1} \\ c &= d \tag{3} \end{align}
+\begin{align} a &= b \notag \\ c &= d \nonumber \\ e &= f \end{align}
+\begin{equation} x = y \tag{4} \end{equation}
+\begin{gather} a \\ b \tag{5} \end{gather}
+\text{by } \eqref{eq:missing}
+\text{see } \ref{eq:missing}
+a = b \label{x} \quad \text{see } \eqref{x}
+\frac{a}{b} = c \tag{6}
+\sum_{i=1}^n i = \frac{n(n+1)}{2} \tag{Gauss}
+\begin{aligned} a &= b \\ c &= d \end{aligned} \tag{7}
+\begin{multline} a + b \\ + c = d \tag{8} \end{multline}
+\begin{split} a &= b \\ &= c \end{split} \tag{9}

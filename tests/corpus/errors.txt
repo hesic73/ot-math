@@ -1,0 +1,71 @@
+# Malformed or dubious input. Each line should produce a reported error (or, where TeX itself
+# tolerates it, degrade gracefully) -- never a crash or hang.
+\foo
+x + \undefinedmacro{y}
+{x
+x}
+\frac{a}
+\frac
+\sqrt
+x^
+_x
+x^1^2
+x_1_2
+x^{}^{}
+\left( x
+x \right)
+\left( x \right
+\left( x \middle
+a & b
+a \\ b
+\begin{foo} x \end{foo}
+\begin{pmatrix} a & b \end{bmatrix}
+\begin{pmatrix} a & b
+\end{pmatrix}
+\begin{array} a & b \end{array}
+\begin{array}{c} a & b \end{array}
+\color{notacolor}{x}
+\color
+\text{unclosed
+\hspace{abc}
+\hspace{}
+\kern
+\rule{}{}
+\newcommand
+\newcommand{\a}
+\newcommand{\frac}{x} \frac
+\newcommand{\b}[x]{y}
+\def
+\def\c#2{#2}
+#
+x # y
+\mathbb
+\operatorname
+\overset{a}
+\xrightarrow
+\tag{1} \tag{2}
+\begin{align} a &= b \tag{1} \tag{2} \end{align}
+\label{a} \label{b}
+a \label{dup} \\ b \label{dup}
+\cfrac{a}
+\binom{n}
+\genfrac{(}{)}{}{}{a}
+\ce{->
+\Big
+\left
+\right)
+\middle|
+\limits
+x\limits
+}
+{
+$x$
+\(
+\[
+\end{align}
+\begin{cases} a & b & c \end{cases}
+\ref
+\sideset{a}
+\not
+\char"FFFFFFFF
+\mathchoice{a}{b}

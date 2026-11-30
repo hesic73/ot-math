@@ -1,0 +1,41 @@
+# Greek letters, relations, binary operators, dots, misc symbols.
+\alpha \beta \gamma \delta \epsilon \varepsilon \zeta \eta \theta \vartheta \iota \kappa \varkappa \lambda \mu
+\nu \xi \omicron \pi \varpi \rho \varrho \sigma \varsigma \tau \upsilon \phi \varphi \chi \psi \omega
+\Gamma \Delta \Theta \Lambda \Xi \Pi \Sigma \Upsilon \Phi \Psi \Omega
+\varGamma \varDelta \varTheta \varLambda \varXi \varPi \varSigma \varUpsilon \varPhi \varPsi \varOmega
+\digamma \beth \gimel \daleth \aleph \hbar \hslash \ell \wp \Re \Im \imath \jmath
+= \ne \neq < > \le \leq \ge \geq \leqq \geqq \leqslant \geqslant \ll \gg \lll \ggg
+\equiv \sim \simeq \approx \cong \propto \asymp \doteq \triangleq \circeq \bumpeq \Bumpeq
+\prec \succ \preceq \succeq \precsim \succsim \lesssim \gtrsim \lessgtr \gtrless
+\subset \supset \subseteq \supseteq \subsetneq \supsetneq \sqsubset \sqsupset \sqsubseteq \sqsupseteq \Subset \Supset
+\in \ni \notin \owns \vdash \dashv \models \vDash \Vdash \Vvdash \perp \parallel \mid \nmid \nparallel
+a \coloneqq b
+a \eqqcolon b
+a \Coloneqq b \Eqqcolon c
+x \vcentcolon= y
+x := y
+a \not= b \not< c \not\in d \not\subset e
+\nless \ngtr \nleq \ngeq \nsubseteq \nsupseteq \ncong \nsim
++ - \pm \mp \times \div \cdot \ast \star \circ \bullet \oplus \ominus \otimes \oslash \odot
+\cap \cup \sqcap \sqcup \vee \wedge \setminus \smallsetminus \uplus \amalg \wr \dagger \ddagger
+\triangleleft \triangleright \bigtriangleup \bigtriangledown \lhd \rhd \unlhd \unrhd \ltimes \rtimes \bowtie
+\cdots \ldots \vdots \ddots
+x_1, \dots, x_n
+x_1 + \dots + x_n
+x_1 \cdots x_n
+a_1, \dotsc, a_n \quad a_1 + \dotsb + a_n \quad a_1 \dotsm a_n
+\infty \partial \nabla \emptyset \varnothing \forall \exists \nexists \neg \lnot \top \bot
+\angle \measuredangle \sphericalangle \triangle \square \blacksquare \Box \Diamond \lozenge \blacklozenge
+\clubsuit \diamondsuit \heartsuit \spadesuit \flat \natural \sharp \checkmark \maltese
+\prime \backprime \surd \degree \circledR \circledS \complement \mho \eth \Finv \Game
+\# \$ \% \& \_ \{ \} \backslash | \|
+\langle \rangle \lfloor \rfloor \lceil \rceil \ulcorner \urcorner \llcorner \lrcorner
+\therefore \because \star \bigstar \diamond \smile \frown \top \bot
+\And \S \yen \circledR
+\land \lor \lnot \implies \iff
+\colon \cdotp \ldotp
+\divideontimes \leftthreetimes \rightthreetimes \curlywedge \curlyvee \circleddash \circledast \circledcirc \boxplus \boxminus \boxtimes \boxdot
+\hookrightarrow \mapsto \multimap \pitchfork \between \backsim \backsimeq \eqsim \approxeq \thicksim \thickapprox
+@inline \alpha + \beta = \gamma
+@inline a \le b \ne c
+@inline \ldots \cdots \vdots \ddots

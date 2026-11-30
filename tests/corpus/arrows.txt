@@ -1,0 +1,49 @@
+# Arrows, extensible arrows, over/under constructions.
+\to \gets \leftarrow \rightarrow \leftrightarrow
+\Leftarrow \Rightarrow \Leftrightarrow \iff \implies \impliedby
+\longleftarrow \longrightarrow \longleftrightarrow \Longleftarrow \Longrightarrow \Longleftrightarrow
+\mapsto \longmapsto \hookrightarrow \hookleftarrow
+\uparrow \downarrow \updownarrow \Uparrow \Downarrow \Updownarrow
+\nearrow \searrow \swarrow \nwarrow
+\rightharpoonup \rightharpoondown \leftharpoonup \leftharpoondown \rightleftharpoons \leftrightharpoons
+\twoheadrightarrow \twoheadleftarrow \rightarrowtail \leftarrowtail
+\curvearrowright \curvearrowleft \circlearrowright \circlearrowleft
+\leadsto \rightsquigarrow \leftrightsquigarrow
+\nrightarrow \nleftarrow \nRightarrow \nLeftrightarrow
+\upuparrows \downdownarrows \rightrightarrows \leftleftarrows \rightleftarrows
+A \xrightarrow{f} B
+A \xrightarrow[g]{f} B
+A \xleftarrow{f} B
+A \xleftarrow[\text{below}]{\text{above}} B
+A \xrightarrow{\text{a very long label}} B
+A \xrightarrow[]{} B
+A \xLeftrightarrow{\cong} B
+A \xLeftarrow{f} B \xRightarrow{g} C
+A \xleftrightarrow{h} B
+A \xmapsto{f} B
+A \xhookrightarrow{\iota} B
+A \xtwoheadrightarrow{\pi} B
+\overrightarrow{AB}
+\overleftarrow{AB}
+\overleftrightarrow{AB}
+\underrightarrow{x+y}
+\underleftarrow{x+y}
+\underleftrightarrow{x+y}
+\overbrace{a+b+c}^{3}
+\underbrace{a+b+c}_{\text{three terms}}
+\overbrace{\underbrace{a+b}_{2}+c}^{3}
+\underbrace{1+1+\cdots+1}_{n\text{ times}}
+\overbrace{x_1,\ldots,x_n}^{n}
+\overparen{AB} \underparen{CD}
+\overbracket{abc} \underbracket{abc}
+\stackrel{\text{def}}{=}
+\stackrel{?}{=}
+\overset{\triangle}{=}
+\overset{a}{\underset{b}{X}}
+\underset{n\to\infty}{\longrightarrow}
+\underset{\theta}{\operatorname{argmax}}
+\overset{\text{L'H}}{=}
+\underset{\text{below}}{\overset{\text{above}}{\Longleftrightarrow}}
+\begin{CD} A @>f>> B \\ @VgVV @VVhV \\ C @>>k> D \end{CD}
+@inline A\xrightarrow{f}B
+@inline \overbrace{a+b}^{2}

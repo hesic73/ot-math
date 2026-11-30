@@ -1,0 +1,34 @@
+# Colors, boxes, cancellation.
+\color{red}{x}
+\color{red} x y
+a \color{blue} b c
+{\color{red} a} b
+\color{#ff8800}{x}
+\color[rgb]{0.2,0.4,0.6}{x}
+\color[RGB]{255,0,0}{x}
+\textcolor{blue}{x+y}
+\textcolor{green}{\frac{a}{b}} + c
+\colorbox{yellow}{$x+y$}
+\colorbox{lightgray}{text}
+\fcolorbox{red}{yellow}{$x$}
+\boxed{E = mc^2}
+\boxed{\frac{a}{b}}
+\fbox{$x$}
+\fbox{text}
+\cancel{x}
+\bcancel{x}
+\xcancel{x}
+\cancel{x+y}
+\frac{\cancel{x}y}{\cancel{x}z}
+\cancelto{0}{x}
+\cancelto{\infty}{\frac{1}{x}}
+\bbox[yellow]{x}
+\bbox[5px,border:2px solid red]{x}
+\enclose{circle}{x}
+\enclose{horizontalstrike}{abc}
+\color{red}{\sum_{i=1}^n} \color{blue}{x_i}
+x^{\color{red}{2}}
+\left( \color{red} \frac{a}{b} \right)
+\begin{pmatrix} \color{red} a & b \\ c & \color{blue} d \end{pmatrix}
+@inline \color{red}{x} + \textcolor{blue}{y}
+@inline \boxed{x}

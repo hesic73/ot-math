@@ -1,0 +1,41 @@
+# Superscripts, subscripts, primes, pre-scripts.
+x^2
+x_i
+x_i^2
+x^2_i
+x^{2n}
+x_{ij}
+x^{a+b}_{c-d}
+x^{y^z}
+x^{y^{z^w}}
+x_{i_{j_k}}
+e^{-x^2/2}
+e^{i\pi} + 1 = 0
+a_1 + a_2 + \cdots + a_n
+f'(x)
+f''(x) + f'''(x)
+f'^2
+f^{\prime\prime}
+{x'}_i^2
+x^\prime
+{}^{14}_{6}\mathrm{C}
+{}_a^b X_c^d
+x^{-1}
+2^{2^{2^2}}
+\left(x\right)^2
+(x+y)^n
+\sqrt{x}^2
+A^\top A
+A^{\dagger}
+x_{\text{max}}
+x^{\ast}
+x_*^*
+\sum_i x_i^2
+T^{\mu\nu}{}_{\rho\sigma}
+\Gamma^\lambda_{\mu\nu}
+R^\alpha{}_{\beta\gamma\delta}
+\mathbf{x}_k^{(t+1)}
+@inline x^2 + y_i^2
+@inline e^{x^{2}}
+@inline a_{n_{k_j}}
+@inline f'(x)

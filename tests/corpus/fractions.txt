@@ -1,0 +1,36 @@
+# Fractions in all styles.
+\frac{a}{b}
+\frac12
+\frac{1}{2}+\frac{1}{3}
+\frac{x+1}{x-1}
+\frac{\frac{a}{b}}{\frac{c}{d}}
+\frac{1}{1+\frac{1}{1+\frac{1}{x}}}
+\dfrac{a}{b}
+\tfrac{a}{b}
+\cfrac{1}{1+\cfrac{1}{1+\cfrac{1}{1+x}}}
+\cfrac[l]{1}{x+1}
+\cfrac[r]{1}{x+1}
+a \over b
+{a+b \over c+d}
+{n \choose k}
+{a \atop b}
+{a \above 2pt b}
+\frac{dy}{dx}
+\frac{\partial^2 u}{\partial x^2}
+\frac{\partial f}{\partial x_i}
+\frac{n!}{k!(n-k)!}
+\frac{-b\pm\sqrt{b^2-4ac}}{2a}
+\frac{\sin x}{x}
+\frac{1}{\sqrt{2\pi\sigma^2}}
+x^{\frac{1}{2}}
+x_{\frac{a}{b}}
+e^{\frac{-x^2}{2}}
+\frac{a}{b}\Big/\frac{c}{d}
+a/b
+\genfrac{(}{)}{0pt}{}{n}{k}
+\genfrac{[}{]}{1pt}{0}{a}{b}
+\genfrac{}{}{}{1}{a}{b}
+@inline \frac{a}{b}
+@inline \frac{1}{1+\frac{1}{x}}
+@inline \dfrac{a}{b} + \tfrac{c}{d}
+@inline {a \over b}

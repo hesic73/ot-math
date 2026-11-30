@@ -1,0 +1,18 @@
+# mhchem (later phase).
+\ce{H2O}
+\ce{CO2 + C -> 2 CO}
+\ce{A + B -> C}
+\ce{A <=> B}
+\ce{A <- B}
+\ce{Hg^2+ ->[I-] HgI2 ->[I-] [Hg^{II}I4]^2-}
+\ce{SO4^2- + Ba^2+ -> BaSO4 v}
+\ce{^{227}_{90}Th+}
+\ce{2H2 + O2 -> 2H2O}
+\ce{Fe(CN)6^3-}
+\ce{CH3-CH2-OH}
+\ce{H+ + OH- <=>> H2O}
+\ce{NaCl(aq) ->[\Delta] Na+ + Cl-}
+\pu{123 kJ/mol}
+\pu{1.2e3 kg m^-3}
+\ce{x Na(NH4)HPO4 ->[\Delta] (NaPO3)_x + x NH3 ^ + x H2O}
+@inline \ce{H2SO4}

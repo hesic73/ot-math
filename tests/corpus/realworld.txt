@@ -1,0 +1,48 @@
+# Formulas as they appear in physics / ML / mathematics papers.
+\nabla \cdot \mathbf{E} = \frac{\rho}{\varepsilon_0}
+\nabla \cdot \mathbf{B} = 0
+\nabla \times \mathbf{E} = -\frac{\partial \mathbf{B}}{\partial t}
+\nabla \times \mathbf{B} = \mu_0 \left( \mathbf{J} + \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t} \right)
+i\hbar \frac{\partial}{\partial t} \Psi(\mathbf{r},t) = \left[ -\frac{\hbar^2}{2m} \nabla^2 + V(\mathbf{r},t) \right] \Psi(\mathbf{r},t)
+\hat{H} \ket{\psi} = E \ket{\psi}
+E^2 = (pc)^2 + (m_0 c^2)^2
+G_{\mu\nu} + \Lambda g_{\mu\nu} = \frac{8\pi G}{c^4} T_{\mu\nu}
+\mathcal{L} = -\frac{1}{4} F_{\mu\nu} F^{\mu\nu} + \bar{\psi} (i \gamma^\mu D_\mu - m) \psi
+Z = \int \mathcal{D}\phi \, e^{i S[\phi]/\hbar}
+\Delta x \, \Delta p \ge \frac{\hbar}{2}
+S = k_B \ln \Omega
+\rho \left( \frac{\partial \mathbf{u}}{\partial t} + \mathbf{u} \cdot \nabla \mathbf{u} \right) = -\nabla p + \mu \nabla^2 \mathbf{u} + \mathbf{f}
+\operatorname{softmax}(\mathbf{z})_i = \frac{e^{z_i}}{\sum_{j=1}^{K} e^{z_j}}
+\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\left( \frac{Q K^\top}{\sqrt{d_k}} \right) V
+\mathcal{L}_{\text{CE}} = -\sum_{i=1}^{N} \sum_{c=1}^{C} y_{i,c} \log \hat{y}_{i,c}
+\theta_{t+1} = \theta_t - \eta \nabla_\theta \mathcal{L}(\theta_t)
+m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t, \quad \hat{m}_t = \frac{m_t}{1-\beta_1^t}
+\mathbb{E}_{x \sim p_{\text{data}}}[\log D(x)] + \mathbb{E}_{z \sim p_z}[\log(1 - D(G(z)))]
+\log p(x) \ge \mathbb{E}_{q_\phi(z|x)}[\log p_\theta(x|z)] - D_{\mathrm{KL}}(q_\phi(z|x) \,\|\, p(z))
+D_{\mathrm{KL}}(P \,\|\, Q) = \sum_{x} P(x) \log \frac{P(x)}{Q(x)}
+P(A \mid B) = \frac{P(B \mid A)\, P(A)}{P(B)}
+\mathrm{LayerNorm}(x) = \gamma \odot \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta
+h_t = \tanh(W_{hh} h_{t-1} + W_{xh} x_t + b_h)
+\hat{\bm{\beta}} = (\mathbf{X}^\top \mathbf{X})^{-1} \mathbf{X}^\top \mathbf{y}
+f(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp\left( -\frac{(x-\mu)^2}{2\sigma^2} \right)
+\int_{\partial \Omega} \omega = \int_{\Omega} d\omega
+\oint_{\partial \Sigma} \mathbf{F} \cdot d\mathbf{r} = \iint_{\Sigma} (\nabla \times \mathbf{F}) \cdot d\mathbf{S}
+\hat{f}(\xi) = \int_{-\infty}^{\infty} f(x)\, e^{-2\pi i x \xi} \, dx
+f(x) = \frac{a_0}{2} + \sum_{n=1}^{\infty} \left( a_n \cos \frac{n\pi x}{L} + b_n \sin \frac{n\pi x}{L} \right)
+\zeta(s) = \sum_{n=1}^{\infty} \frac{1}{n^s} = \prod_{p \text{ prime}} \frac{1}{1 - p^{-s}}
+\Gamma(z) = \int_0^\infty t^{z-1} e^{-t} \, dt
+e^{i\theta} = \cos\theta + i \sin\theta
+\sum_{n=0}^{\infty} \frac{f^{(n)}(a)}{n!} (x-a)^n
+\oint_C f(z)\,dz = 2\pi i \sum_k \operatorname{Res}(f, a_k)
+\det(A - \lambda I) = 0
+\| x \|_p = \left( \sum_{i=1}^n |x_i|^p \right)^{1/p}
+\lim_{n \to \infty} P\left( \left| \frac{S_n}{n} - \mu \right| > \varepsilon \right) = 0
+\frac{\partial u}{\partial t} = \alpha \nabla^2 u
+\mathbf{F} = m\mathbf{a} = m \frac{d^2 \mathbf{x}}{dt^2}
+\ce{6CO2 + 6H2O ->[h\nu] C6H12O6 + 6O2}
+\mathbbm{1}_{\{x > 0\}}
+x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)}
+\begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}
+\mathcal{N}(\mathbf{x} \mid \bm{\mu}, \bm{\Sigma}) = \frac{1}{(2\pi)^{d/2} |\bm{\Sigma}|^{1/2}} \exp\left( -\frac{1}{2} (\mathbf{x} - \bm{\mu})^\top \bm{\Sigma}^{-1} (\mathbf{x} - \bm{\mu}) \right)
+@inline O(n \log n)
+@inline \epsilon > 0

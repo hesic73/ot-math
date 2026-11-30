@@ -1,0 +1,60 @@
+# Explicit spacing commands and atom-class spacing.
+a\,b
+a\:b
+a\;b
+a\!b
+a\ b
+a~b
+a\quad b
+a\qquad b
+a\enspace b
+a\thinspace b
+a\>b \negthinspace c \negmedspace d \negthickspace e
+a\hspace{1cm}b
+a\hspace{2em}b
+a\hspace{-0.5em}b
+a\kern1em b
+a\kern-3pt b
+a\mkern18mu b
+a\mspace{12mu} b
+a\hskip 1em b
+a\mskip 6mu b
+a\phantom{xyz}b
+a\hphantom{\frac{1}{2}}b
+\frac{1}{2}\vphantom{\int}
+x\smash{\frac{a}{b}}y
+\sqrt{\smash[b]{y}}
+a+b
+a+-b
+a-+b
++a
+a=-b
+-a
+a\times-b
+(-a)
+a,b,c
+f(x,y)
+a;b
+a:b
+a\colon b
+a\mathbin{\#}b
+a\mathrel{\#}b
+a\mathop{\#}b
+a\mathpunct{\#}b
+a\mathord{+}b
+a\mathopen{(}b\mathclose{)}
+\mathinner{\ldots}
+a \mathrel{\mathop{=}\limits^{\text{def}}} b
+\sin x \sin(x) \sin -x
+a\cdot b
+a=b=c
+x \in A \subset B
+\{ x : x > 0 \}
+a \mid b
+\left. a \right. b
+a\,\,\,b
+\! a
+a \hspace{0pt} b
+@inline a+b=c
+@inline a\quad b\qquad c
+@inline a+-b

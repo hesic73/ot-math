@@ -1,0 +1,27 @@
+# Text inside math.
+\text{hello world}
+x = 1 \text{ if } y > 0
+\text{if $x>0$ then $y<0$}
+\text{for all } x \in \mathbb{R}
+\textrm{roman} \textbf{bold} \textit{italic} \textsf{sans} \texttt{mono}
+\textup{upright} \textnormal{normal}
+\mbox{a box}
+\text{nested \textbf{bold \textit{and italic}}}
+\text{the value } \frac{a}{b} \text{ is rational}
+f(x) = \begin{cases} 0 & \text{if } x < 0 \\ 1 & \text{otherwise} \end{cases}
+x_{\text{max}} - x_{\text{min}}
+\sum_{\text{all } i} a_i
+\text{a}\text{b}
+\text{ leading and trailing spaces }
+\text{with -- dash --- and ``quotes''}
+\text{special: \$ \% \& \# \_ \{ \}}
+\text{accented: \'e \`a \^o \"u \~n}
+\hbox{hbox text}
+\text{$\alpha$ and $\beta$}
+\text{$\frac{1}{2}$ inline}
+\text{price: \$5}
+\text{x}^{\text{2}}
+\textbf{v} \cdot \textbf{w}
+\operatorname{Var}(X) = \text{E}[X^2] - (\text{E}[X])^2
+@inline \text{if } x > 0
+@inline \text{$x$ in text}

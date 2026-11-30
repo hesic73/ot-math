@@ -1,0 +1,49 @@
+# Big operators, limits placement, integrals.
+\sum_{i=1}^{n} i
+\prod_{k=1}^{\infty} \left(1 - \frac{1}{p_k^2}\right)
+\coprod_{i \in I} X_i
+\bigcup_{n=1}^\infty A_n
+\bigcap_{i=1}^n B_i
+\bigoplus_{i} V_i
+\bigotimes_{j} W_j
+\bigodot_k x_k
+\biguplus_k S_k
+\bigsqcup_k S_k
+\bigvee_{i} p_i \bigwedge_{j} q_j
+\int_0^1 f(x)\,dx
+\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
+\int\limits_0^1 f(x)\,dx
+\int\nolimits_0^1 f(x)\,dx
+\sum\nolimits_{i=1}^n x_i
+\sum\limits_{i=1}^n x_i
+\iint_D f(x,y)\,dx\,dy
+\iiint_V \rho\,dV
+\iiiint_\Omega f
+\idotsint_V f
+\oint_C \mathbf{F}\cdot d\mathbf{r}
+\oint_{\partial S} \omega
+\int_a^b \int_c^d f(x,y)\,dy\,dx
+\int_{0}^{2\pi}\!\!\int_{0}^{\pi} \sin\theta\,d\theta\,d\phi
+\lim_{x \to 0} \frac{\sin x}{x} = 1
+\lim_{n\to\infty} \left(1+\frac{1}{n}\right)^n = e
+\limsup_{n\to\infty} a_n
+\liminf_{n\to\infty} a_n
+\varlimsup_{n\to\infty} a_n \varliminf_{n\to\infty} a_n
+\varinjlim_{i} A_i \varprojlim_i B_i
+\max_{x \in X} f(x)
+\min_{\theta} L(\theta)
+\sup_{n} |a_n|
+\inf_{x>0} g(x)
+\arg\max_{\theta} p(x \mid \theta)
+\operatorname*{arg\,min}_{w} \|Xw - y\|^2
+\det(A) \gcd(a,b) \Pr(X=x)
+\sum_{\substack{0 \le i \le m \\ 0 < j < n}} P(i,j)
+\sum_{i=1}^{n} \sum_{j=1}^{m} a_{ij}
+\mathop{\sum\sum}_{i,j} a_{ij}
+\int f \, d\mu
+@inline \sum_{i=1}^n i
+@inline \int_0^1 f(x)\,dx
+@inline \lim_{x\to 0} f(x)
+@inline \sum\limits_{i=1}^n x_i
+@inline \prod_{p} \frac{1}{1-p^{-s}}
+@inline \iint_D f

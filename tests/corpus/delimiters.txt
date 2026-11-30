@@ -1,0 +1,40 @@
+# \left \right \middle, fixed-size delimiters, all delimiter shapes.
+\left( \frac{a}{b} \right)
+\left[ \frac{a}{b} \right]
+\left\{ \frac{a}{b} \right\}
+\left\langle \frac{a}{b} \right\rangle
+\left| \frac{a}{b} \right|
+\left\| \frac{a}{b} \right\|
+\left\lfloor \frac{a}{b} \right\rfloor
+\left\lceil \frac{a}{b} \right\rceil
+\left. \frac{df}{dx} \right|_{x=0}
+\left( \frac{a}{b} \right.
+\left/ \frac{a}{b} \right\backslash
+\left\uparrow \frac{a}{b} \right\downarrow
+\left\Uparrow \frac{a}{b} \right\Downarrow
+\left\updownarrow \frac{a}{b} \right\Updownarrow
+\left\lvert x \right\rvert
+\left\lVert x \right\rVert
+\left\{ x \;\middle|\; x > 0 \right\}
+\left( \frac{a}{b} \middle/ \frac{c}{d} \right)
+\left( \left( \left( x \right) \right) \right)
+\left( \sum_{i=1}^{n} \frac{1}{i^2} \right)
+\left( \int_0^\infty e^{-x}\,dx \right)
+\left[ \begin{matrix} a & b \\ c & d \end{matrix} \right]
+\left( \begin{array}{c} 1 \\ 2 \\ 3 \\ 4 \\ 5 \\ 6 \end{array} \right)
+\left\lgroup x \right\rgroup
+\left\lmoustache x \right\rmoustache
+\left\lbrack x \right\rbrack
+\left( x \right]
+(a) [b] \{c\} \langle d \rangle |e| \|f\|
+\lfloor x \rfloor + \lceil y \rceil
+\bigl( \bigr) \Bigl( \Bigr) \biggl( \biggr) \Biggl( \Biggr)
+\big[ \Big[ \bigg[ \Bigg[
+\big\{ \Big\{ \bigg\{ \Bigg\{
+\big\langle \Big\langle \bigg\langle \Bigg\langle
+\big| \Big| \bigg| \Bigg|
+\bigl\| x \bigr\|
+\Bigg( \bigg( \Big( \big( x \big) \Big) \bigg) \Bigg)
+\left( \vphantom{\frac{1}{2}} x \right)
+@inline \left( \frac{a}{b} \right)
+@inline \left\{ x \middle| x \in S \right\}

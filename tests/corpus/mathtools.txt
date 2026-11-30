@@ -1,0 +1,34 @@
+# Common mathtools subset.
+a \coloneqq b + c
+a \eqqcolon b
+a \Coloneqq b
+a \vcentcolon= b
+a \dblcolon b
+f(x) = \begin{dcases} x^2 & x \ge 0 \\ -\frac{x}{2} & x < 0 \end{dcases}
+\begin{rcases} x = 1 \\ y = 2 \end{rcases} \text{trivial}
+\sum_{\mathclap{1 \le i \le j \le n}} x_{ij}
+\mathllap{abc}x
+x\mathrlap{abc}
+\prescript{14}{2}{\mathbf{C}}
+\prescript{a}{}{X}
+A \xmapsto{f} B
+A \xleftrightarrow[g]{f} B
+A \xLeftrightarrow[g]{f} B
+A \xhookleftarrow{f} B
+\begin{matrix*}[r] -1 & 3 \\ 2 & -4 \end{matrix*}
+\begin{vmatrix*}[l] a & bb \\ ccc & d \end{vmatrix*}
+\begin{bsmallmatrix} a & b \\ c & d \end{bsmallmatrix}
+\begin{psmallmatrix} a & b \\ c & d \end{psmallmatrix}
+\begin{multlined} a + b + c \\ + d + e \end{multlined}
+# \shortintertext is not implemented by MathJax 3.2 (kept out of the corpus):
+#   \begin{align} a &= b \shortintertext{and} c &= d \end{align}
+\adjustlimits\lim_{n\to\infty} \sup_{p\ge n} a_p
+\mathmakebox[2em][l]{x}
+\cramped{x^2}
+\underbracket[1pt]{abc}_{\text{x}}
+\overbracket{abc}^{\text{y}}
+\splitfrac{a+b+c}{+d+e}
+\splitdfrac{a+b+c}{+d+e}
+\lparen x \rparen
+@inline a \coloneqq b
+@inline \prescript{a}{b}{X}

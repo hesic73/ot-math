@@ -1,0 +1,17 @@
+# CJK text mixed with math.
+\text{中文}
+\text{速度} v = \frac{\text{距离}}{\text{时间}}
+x \text{是实数}
+\text{当 } x > 0 \text{ 时}
+\text{日本語}
+\text{面積} = \pi r^2
+\text{한국어}
+\text{속도} = \frac{d}{t}
+f(x) = \begin{cases} 1 & \text{若 } x \in A \\ 0 & \text{否则} \end{cases}
+\sum_{\text{所有 } i} a_i
+\text{函数 $f(x)$ 连续}
+\text{中文}\ \text{日本語}\ \text{한국어}
+\underbrace{a+b}_{\text{两项}}
+\text{ひらがな カタカナ}
+@inline \text{中文} x^2
+@inline \text{解：} x = 1

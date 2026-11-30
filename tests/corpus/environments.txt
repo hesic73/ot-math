@@ -1,0 +1,37 @@
+# Multi-line and alignment environments.
+\begin{aligned} a &= b + c \\ d &= e + f \end{aligned}
+\begin{aligned} f(x) &= (x+1)^2 \\ &= x^2 + 2x + 1 \end{aligned}
+\begin{aligned} a &= 1 & b &= 2 \\ c &= 3 & d &= 4 \end{aligned}
+\begin{align} a &= b \\ c &= d \end{align}
+\begin{align*} a &= b \\ c &= d \end{align*}
+\begin{align} x &= 1 \notag \\ y &= 2 \end{align}
+\begin{gather} a = b \\ c = d \end{gather}
+\begin{gather*} a + b = c \\ x = y \end{gather*}
+\begin{gathered} a = b \\ c = d + e \end{gathered}
+f(x) = \begin{cases} 1 & x > 0 \\ 0 & x = 0 \\ -1 & x < 0 \end{cases}
+|x| = \begin{cases} x & \text{if } x \ge 0 \\ -x & \text{otherwise} \end{cases}
+f(x) = \begin{dcases} \frac{1}{x} & x \neq 0 \\ 0 & x = 0 \end{dcases}
+\begin{rcases} a & b \\ c & d \end{rcases} \Rightarrow x
+\begin{drcases} \frac{a}{b} & x \\ c & y \end{drcases}
+\begin{cases*} 1 & if $x$ is odd \\ 0 & otherwise \end{cases*}
+\begin{equation} \begin{split} a &= b + c \\ &= d \end{split} \end{equation}
+\begin{split} (a+b)^2 &= a^2 + 2ab + b^2 \\ &\le 2a^2 + 2b^2 \end{split}
+\begin{multline} a + b + c + d + e + f \\ + g + h + i \\ + j + k = 0 \end{multline}
+\begin{multline*} p(x) = 3x^6 + 14x^5y + 590x^4y^2 \\ + 19x^3y^3 - 12x^2y^4 \end{multline*}
+\begin{alignedat}{2} 10&x + &3&y = 2 \\ 3&x + &13&y = 4 \end{alignedat}
+\begin{alignat}{2} a &= b & \quad c &= d \\ e &= f & g &= h \end{alignat}
+\begin{alignat*}{3} x &= 1 &\quad y &= 2 &\quad z &= 3 \end{alignat*}
+\sum_{\substack{1 \le i \le n \\ i \ne j}} a_i
+\prod_{\begin{subarray}{l} i \in I \\ j \in J \end{subarray}} x_{ij}
+\begin{subarray}{c} a \\ bb \\ ccc \end{subarray}
+\begin{equation} E = mc^2 \end{equation}
+\begin{equation*} E = mc^2 \end{equation*}
+\begin{flalign} a &= b & c &= d \end{flalign}
+\begin{eqnarray} a &=& b \\ c &=& d \end{eqnarray}
+\left\{ \begin{aligned} x + y &= 1 \\ x - y &= 0 \end{aligned} \right.
+\begin{aligned} \nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0} \\ \nabla \times \mathbf{B} &= \mu_0 \mathbf{J} \end{aligned}
+\begin{aligned} a &= b \\[2ex] c &= d \end{aligned}
+\begin{aligned} \text{short} &= 1 \\ \text{much longer} &= 2 \end{aligned}
+\begin{aligned} &x \\ &y \end{aligned}
+@inline \begin{aligned} a &= b \\ c &= d \end{aligned}
+@inline f(x)=\begin{cases} 1 & x>0 \\ 0 & \text{else} \end{cases}
