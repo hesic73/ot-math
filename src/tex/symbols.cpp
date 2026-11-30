@@ -55,7 +55,7 @@ constexpr Entry kOrd[] = {
     {"ldots", 0x2026, A::Inner}, {"cdots", 0x22EF, A::Inner}, {"ddots", 0x22F1, A::Inner},
     {"iddots", 0x22F0, A::Inner}, {"adots", 0x22F0, A::Inner}, {"mathellipsis", 0x2026, A::Inner},
     {"hdots", 0x2026, A::Inner}, {"cdotp", 0x22C5, A::Punct}, {"ldotp", 0x2E, A::Punct},
-    {"colon", 0x3A, A::Punct}, {"maltese", 0x2720, A::Ord}, {"backslash", 0x5C, A::Ord},
+    {"maltese", 0x2720, A::Ord}, {"backslash", 0x5C, A::Ord},
     {"vert", 0x7C, A::Ord}, {"Vert", 0x2016, A::Ord}, {"|", 0x2016, A::Ord}, {"#", 0x23, A::Ord},
     {"$", 0x24, A::Ord}, {"%", 0x25, A::Ord}, {"&", 0x26, A::Ord}, {"_", 0x5F, A::Ord},
     {"imath", 0x131, A::Ord}, {"jmath", 0x237, A::Ord}, {"partial", 0x2202, A::Ord},

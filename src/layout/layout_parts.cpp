@@ -247,6 +247,8 @@ BoxPtr Layouter::fraction(const FractionNode &n, Style style)
         parts.push_back(makeKern(0.12));
         parts.push_back(body);
         parts.push_back(makeKern(0.12));
+        // amsmath's \cfrac ends with \kern-\nulldelimiterspace.
+        if (n.continued) parts.push_back(makeKern(-0.12));
     }
     return hbox(parts);
 }
@@ -597,9 +599,12 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
     std::vector<std::pair<double, bool>> vrules;  // x, dashed
     double x = 0;
     auto addRules = [&](int count, bool dashed) {
+        // array.sty wraps each rule in negative glue: a rule takes no width
+        // (it straddles the column boundary); multiple rules are
+        // \doublerulesep apart.
         for (int r = 0; r < count; ++r) {
             vrules.push_back({x, dashed});
-            x += ruleW + (r + 1 < count ? ruleSep : 0);
+            if (r + 1 < count) x += ruleSep;
         }
     };
     // @{...} material: (x, box) placed on every row.
@@ -689,9 +694,9 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
             line->thickness = ruleW;
             line->x2 = 0;
             line->y2 = totalH;
-            bb.add(rx + ruleW / 2, offset, line);
+            bb.add(rx, offset, line);
         } else {
-            bb.add(rx, offset + totalH, makeRule(ruleW, totalH, 0));
+            bb.add(rx - ruleW / 2, offset + totalH, makeRule(ruleW, totalH, 0));
         }
     }
     for (auto [ry, dashed] : hrules) {

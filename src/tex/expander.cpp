@@ -125,6 +125,8 @@ const std::unordered_map<std::string, MacroDef> &builtinMacros()
         def("varinjlim", 0, "\\mathop{\\underrightarrow{\\mathrm{lim}}}");
         def("varprojlim", 0, "\\mathop{\\underleftarrow{\\mathrm{lim}}}");
         def("centernot", 1, "\\not{#1}");
+        // amsmath: \\nobreak\\mskip2mu\\mathpunct{}\\nonscript\\mkern-\\thinmuskip{:}\\mskip6mu
+        def("colon", 0, "\\nobreak\\mskip2mu\\mathpunct{}\\nonscript\\mkern-3mu{\\ratio}\\mskip6mu");
         def("doublecolon", 0, "\\dblcolon");
         return m;
     }();
