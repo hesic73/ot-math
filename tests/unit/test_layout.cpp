@@ -311,6 +311,27 @@ TEST(layout_colors)
     CHECK(g.list.items.at(0).color == o.color);
 }
 
+TEST(layout_text_nested_math)
+{
+    if (!fonts()) return;
+    // Corpus text-020: $\frac$ inside \text in display style is displaystyle.
+    Formula nested = ts("\\text{$\\frac{1}{2}$ inline}");
+    Formula displayFrac = ts("\\frac{1}{2}");
+    CHECK_NEAR(nested.list.height, displayFrac.list.height, 0.02);
+    CHECK_NEAR(nested.list.depth, displayFrac.list.depth, 0.02);
+    CHECK(nested.list.height > 1.2);
+    // Same rule for \mbox and \textrm. Inline keeps text style.
+    Formula mbox = ts("\\mbox{$\\frac{1}{2}$}");
+    Formula textrm = ts("\\textrm{$\\frac{a}{b}$}");
+    Formula ab = ts("\\frac{a}{b}");
+    CHECK_NEAR(mbox.list.height, displayFrac.list.height, 0.02);
+    CHECK_NEAR(textrm.list.height, ab.list.height, 0.02);
+    Formula inl = ts("\\text{$\\frac{1}{2}$ x}", false);
+    Formula textFrac = ts("\\frac{1}{2}", false);
+    CHECK_NEAR(inl.list.height, textFrac.list.height, 0.02);
+    CHECK(inl.list.height < nested.list.height - 0.2);
+}
+
 TEST(layout_cjk_fallback)
 {
     if (!fonts()) return;
@@ -390,7 +411,7 @@ TEST(layout_golden_lualatex)
         if (dw <= tol && dh <= tol && dd <= tol) ++within;
     }
     std::cerr << "  golden (lualatex): " << within << "/" << total << " within " << tol << "em\n";
-    constexpr int kFloor = 680;
+    constexpr int kFloor = 684;
     CHECK(within >= kFloor);
 }
 

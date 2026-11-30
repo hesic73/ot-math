@@ -892,9 +892,12 @@ BoxPtr Layouter::text(const TextNode &n, Style style)
         if (auto *run = it->as<TextRunNode>()) {
             boxes.push_back(textRun(run->text, run->style, size, run->color));
         } else if (auto *ml = it->as<MathListNode>()) {
-            // $...$ inside text: text style at the current size.
-            Style inner = style.level == StyleLevel::Display ? Style{StyleLevel::Text, style.cramped} : style;
-            boxes.push_back(layoutList(*ml, inner));
+            // Inline math in the surrounding style: amsmath's \text sets
+            // \everymath to that style, so $\frac{1}{2}$ inside \text in a
+            // display is a display fraction. \textrm and the other text-font
+            // commands go through \text; \mbox is given the same rule.
+            // \displaystyle/\textstyle are uncramped.
+            boxes.push_back(layoutList(*ml, Style{style.level, false}));
         } else {
             boxes.push_back(layoutNode(*it, style));
         }
