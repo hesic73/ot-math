@@ -772,7 +772,15 @@ Fn buildFunctions()
         op->cls = A::Op;
         op->body = std::move(s);
         op->displayLimits = true;
-        return op;
+        // amsmath's \sideset begins with an empty Ord box, which gives a thin
+        // space before the operator even at the start of a formula. The
+        // scripts that follow attach to the operator, so return a transparent
+        // pair whose last item is the operator.
+        auto pair = p.make<MathListNode>(c.span);
+        pair->transparent = true;
+        pair->items.push_back(p.make<MathListNode>(c.span));
+        pair->items.push_back(std::move(op));
+        return pair;
     };
     f["prescript"] = [](Parser &p, const Token &c) -> NodePtr {
         NodePtr sup = p.parseArg(c);

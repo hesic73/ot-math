@@ -316,6 +316,12 @@ struct ArrayNode : Node {
     bool displayEnv = false;
     /// Vertical alignment: 'c' center on math axis (default), 't' top row baseline, 'b' bottom.
     char vAlign = 'c';
+    /// Rows without struts, stacked TeX-style with \baselineskip /
+    /// \lineskip / \lineskiplimit (em): smallmatrix, subarray.
+    bool compactRows = false;
+    double baselineSkip = 0, lineSkip = 0, lineSkipLimit = 0;
+    /// Thin space on both sides (amsmath smallmatrix: \null\,\vcenter{..}\,).
+    bool thinPadding = false;
 };
 
 /// Explicit space: \, \quad \hspace{..} \kern \mkern \mskip, ~, \ .

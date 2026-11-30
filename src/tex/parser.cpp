@@ -180,7 +180,19 @@ void Parser::parseAtomInto(NodeList &out, unsigned stops)
             return;
         }
         if (auto *m = base->as<MathListNode>(); m && m->transparent) {
+            // Scripts after a transparent group (e.g. \sideset's output or a
+            // macro expanding to several atoms) attach to its last atom.
+            const Token &n = ex_.peek();
+            const bool scriptsFollow = n.isChar(Cat::Superscript) || n.isChar(Cat::Subscript) || n.isChar('\'')
+                                    || n.isCommand("limits") || n.isCommand("nolimits");
+            if (!scriptsFollow || m->items.empty()) {
+                out.push_back(std::move(base));
+                return;
+            }
+            NodePtr last = std::move(m->items.back());
+            m->items.pop_back();
             out.push_back(std::move(base));
+            parseScripts(out, std::move(last), stops);
             return;
         }
     }

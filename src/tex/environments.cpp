@@ -248,7 +248,12 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
     case K::Subarray:
         if (auto raw = p.ex().readArgumentRaw()) parseColumnSpec(p, beginTok, *raw, *arr);
         arr->colSep = 0;
-        arr->arrayStretch = 0.6;
+        // amsmath subarray: \baselineskip = \fontdimen10\scriptfont3,
+        // \lineskiplimit 0 (values measured with LuaLaTeX + LM Math).
+        arr->compactRows = true;
+        arr->baselineSkip = 0.7294;
+        arr->lineSkip = 0.084;
+        arr->lineSkipLimit = 0;
         break;
     case K::Matrix: {
         arr->pattern = ArrayNode::ColumnPattern::Center;
@@ -264,8 +269,14 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
             }
         }
         if (spec->style == S::Script) {
+            // amsmath smallmatrix: \baselineskip 6\ex@, \lineskip 1.5\ex@ =
+            // \lineskiplimit, columns \thickspace apart, \, on both sides.
             arr->colSep = 5.0 / 18;  // \thickspace
-            arr->arrayStretch = 0.6;
+            arr->compactRows = true;
+            arr->baselineSkip = 0.6;
+            arr->lineSkip = 0.15;
+            arr->lineSkipLimit = 0.15;
+            arr->thinPadding = true;
         } else {
             arr->colSep = 1.0;
         }

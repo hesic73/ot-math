@@ -560,8 +560,8 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
     const double strutH = 0.84 * n.arrayStretch * scale(cellStyle);
     const double strutD = 0.36 * n.arrayStretch * scale(cellStyle);
     for (size_t i = 0; i < nrows; ++i) {
-        rowH[i] = strutH;
-        rowD[i] = strutD;
+        rowH[i] = n.compactRows ? 0 : strutH;
+        rowD[i] = n.compactRows ? 0 : strutD;
         for (size_t j = 0; j < n.rows[i].cells.size(); ++j) {
             const Node *cell = n.rows[i].cells[j].get();
             BoxPtr b;
@@ -649,6 +649,12 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
     };
     for (size_t i = 0; i < nrows; ++i) {
         addHRules(n.rows[i].linesAbove, n.rows[i].dashedAbove);
+        if (n.compactRows && i > 0) {
+            // TeX interline glue between the previous row (depth already
+            // added) and this one.
+            const double glue = n.baselineSkip - rowD[i - 1] - rowH[i];
+            y += glue >= n.lineSkipLimit ? glue : n.lineSkip;
+        }
         y += rowH[i];
         rowY[i] = y;
         y += rowD[i];
@@ -715,6 +721,7 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
     auto out = bb.finish(totalW);
     out->height = std::max(0.0, -offset);
     out->depth = std::max(0.0, offset + totalH);
+    if (n.thinPadding) return hbox({makeKern(3 * mu(style)), out, makeKern(3 * mu(style))});
     return out;
 }
 
