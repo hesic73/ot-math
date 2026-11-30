@@ -93,7 +93,7 @@ const std::unordered_map<std::string, MacroDef> &builtinMacros()
         def("pod", 1, "\\mathchoice{\\mkern18mu}{\\mkern8mu}{\\mkern8mu}{\\mkern8mu}(#1)");
         def("pmod", 1, "\\pod{\\mathrm{mod}\\mkern6mu #1}");
         def("mod", 1, "\\mathchoice{\\mkern18mu}{\\mkern12mu}{\\mkern12mu}{\\mkern12mu}\\mathrm{mod}\\,\\,#1");
-        def("dotsc", 0, "\\ldots");
+        def("dotsc", 0, "\\ldots\\,");
         def("dotsb", 0, "\\cdots");
         def("dotsm", 0, "\\cdots");
         def("dotsi", 0, "\\!\\cdots");
@@ -101,7 +101,7 @@ const std::unordered_map<std::string, MacroDef> &builtinMacros()
         def("Bbb", 1, "\\mathbb{#1}");
         def("bold", 1, "\\mathbf{#1}");
         def("mathstrut", 0, "\\vphantom{(}");
-        def("strut", 0, "\\rule[-0.3em]{0em}{1em}");
+        def("strut", 0, "\\rule[-0.36em]{0em}{1.2em}");  // .7/.3 baselineskip
         def("TeX", 0, "\\text{TeX}");
         def("LaTeX", 0, "\\text{LaTeX}");
         def("hbox", 1, "\\mbox{#1}");

@@ -414,10 +414,10 @@ BoxPtr Layouter::accent(const AccentNode &n, Style style)
     BoxBuilder bb;
     bb.add(0, 0, base);
     bb.add(accX, -raise, acc);
-    auto out = bb.finish(base->width);
-    // Keep script attachment behaviour of the base character (TeX: an
-    // accented character still takes the italic correction).
-    out->italic = base->italic;
+    // The accented character keeps its italic correction inside the box
+    // (LuaTeX: \hat{H} is as wide as H plus its correction).
+    auto out = bb.finish(base->width + (base->isChar ? base->italic : 0));
+    out->italic = 0;
     out->isChar = false;
     return out;
 }

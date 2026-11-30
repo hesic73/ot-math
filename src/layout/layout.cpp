@@ -580,7 +580,7 @@ BoxPtr Layouter::scripts(const ScriptsNode &n, Style style)
         const double pw = std::max(preSupBox ? preSupBox->width : 0.0, preSubBox ? preSubBox->width : 0.0);
         if (preSupBox) bb.add(pw - preSupBox->width, -u0, preSupBox);
         if (preSubBox) bb.add(pw - preSubBox->width, v0, preSubBox);
-        x = pw + spaceAfter;
+        x = pw;  // no \scriptspace after pre-scripts (mathtools \prescript)
     }
     bb.add(x, 0, baseBox);
     const double w = baseBox->width;

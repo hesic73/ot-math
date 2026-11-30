@@ -251,9 +251,9 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         // amsmath subarray: \baselineskip = \fontdimen10\scriptfont3,
         // \lineskiplimit 0 (values measured with LuaLaTeX + LM Math).
         arr->compactRows = true;
-        arr->baselineSkip = 0.7294;
+        arr->baselineSkip = 0.5523;
         arr->lineSkip = 0.084;
-        arr->lineSkipLimit = 0;
+        arr->lineSkipLimit = 0.084;
         break;
     case K::Matrix: {
         arr->pattern = ArrayNode::ColumnPattern::Center;
