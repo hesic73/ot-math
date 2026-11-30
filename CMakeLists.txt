@@ -86,6 +86,10 @@ if(OTMATH_BUILD_TOOLS)
   target_link_libraries(otmath-render PRIVATE otmath)
 endif()
 
+install(TARGETS otmath ARCHIVE DESTINATION lib LIBRARY DESTINATION lib)
+install(DIRECTORY include/otmath DESTINATION include)
+install(DIRECTORY fonts/ DESTINATION share/otmath/fonts)
+
 if(OTMATH_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
