@@ -3,23 +3,33 @@
 //
 // Corpus mode:
 //   node render-mathjax.mjs --corpus ../../tests/corpus --out out/mathjax [--filter scripts] [--png]
-//                           [--timeout 10000] [--jobs N] [--no-shims]
+//                           [--timeout 10000] [--jobs N] [--no-shims] [--include-excluded]
 // Single-formula mode (SVG on stdout, metrics JSON on stderr):
 //   node render-mathjax.mjs --tex '\frac{a}{b}' [--inline] [--no-shims] > out.svg
 //
 // Every formula is rendered with a *fresh* MathJax document (so \newcommand/\def/\label
-// state never leaks between formulas) inside a pool of worker threads. Each job has a
-// wall-clock timeout and the worker has a heap cap; a worker that hangs or runs out of
-// memory is terminated, the formula is recorded as an error, and a new worker is spawned.
+// state never leaks between formulas) inside a pool of forked child processes, one formula
+// at a time per child. Each job has a wall-clock timeout and each child has its own V8 heap
+// cap (--max-old-space-size); a child that hangs or dies (OOM, crash) is SIGKILLed, the
+// formula is recorded as an error, and a fresh child is forked. Children are also recycled
+// every RECYCLE jobs so slow leaks cannot accumulate.
+// The corpus files in EXCLUDED (designed to explode) are skipped unless --include-excluded.
 // See README.md for the exact metric derivation.
 
-import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
+import {fork} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 
 const SELF = fileURLToPath(import.meta.url);
+const IS_CHILD = process.env.OT_MATHJAX_CHILD === '1';
+
+// Corpus files never fed to MathJax by default: they contain inputs designed to exhaust
+// resources (a previous run of MathJax on adversarial.txt reached 26 GB RSS).
+export const EXCLUDED = ['adversarial', 'errors'];
+const CHILD_HEAP_MB = 768;  // per-child V8 old-space cap
+const RECYCLE = 200;        // fork a fresh child after this many formulas
 
 // MathJax's TeX x-height (MathJax TeX font params.x_height); SVG output expresses
 // width/height/vertical-align in ex using this factor: ex = em / X_HEIGHT.
@@ -140,7 +150,11 @@ async function makeRasterizer(pxPerEm = 40) {
            .replace(/^<svg([^>]*?)\sheight="[^"]*"/, `<svg$1 height="${h}px"`);
     }
     s = s.replace(/currentColor/g, '#000');
-    const r = new Resvg(s, {background: '#ffffff', font: {loadSystemFonts: false}});
+    // Glyphs are paths, except characters missing from MathJax's fonts (CJK etc.), which
+    // are emitted as <text font-family="serif">: only then load system fonts (slow).
+    const text = s.includes('<text');
+    const r = new Resvg(s, {background: '#ffffff',
+      font: {loadSystemFonts: text, serifFamily: 'Noto Serif CJK SC', defaultFontFamily: 'Noto Serif CJK SC'}});
     return r.render().asPng();
   };
 }
@@ -148,10 +162,12 @@ async function makeRasterizer(pxPerEm = 40) {
 // ---------------------------------------------------------------------------------------
 // Worker
 // ---------------------------------------------------------------------------------------
-if (!isMainThread) {
+if (IS_CHILD) {
+  const workerData = JSON.parse(process.env.OT_MATHJAX_CFG);
   const render = await makeRenderer({shims: workerData.shims});
   const toPng = workerData.png ? await makeRasterizer() : null;
-  parentPort.on('message', (job) => {
+  process.on('disconnect', () => process.exit(0));
+  process.on('message', (job) => {
     let res;
     try {
       const r = render(job.tex, job.display);
@@ -165,19 +181,23 @@ if (!isMainThread) {
     } catch (e) {
       res = {ok: false, error: 'exception: ' + String(e && e.message || e)};
     }
-    parentPort.postMessage({key: job.key, res});
+    process.send({key: job.key, res});
   });
-  parentPort.postMessage({ready: true});
+  process.send({ready: true});
 }
 
 // ---------------------------------------------------------------------------------------
 // Corpus parsing (format documented in tests/corpus/README or tools/oracle/README.md)
 // ---------------------------------------------------------------------------------------
-export function parseCorpus(dir, filter) {
+export function parseCorpus(dir, filter, includeExcluded = false) {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.txt')).sort();
   const out = [];
   for (const f of files) {
     const stem = f.slice(0, -4);
+    if (!includeExcluded && EXCLUDED.includes(stem)) {
+      process.stderr.write(`skipping excluded corpus file ${f} (use --include-excluded to force)\n`);
+      continue;
+    }
     if (filter && !filter.some((x) => stem === x || stem.includes(x))) continue;
     const lines = fs.readFileSync(path.join(dir, f), 'utf8').split(/\r?\n/);
     let n = 0;
@@ -193,8 +213,8 @@ export function parseCorpus(dir, filter) {
 }
 
 function parseArgs(argv) {
-  const a = {filter: null, png: false, inline: false, shims: true, timeout: 10000,
-             jobs: Math.max(1, Math.min(8, os.availableParallelism ? os.availableParallelism() : os.cpus().length))};
+  const a = {filter: null, png: false, inline: false, shims: true, timeout: 10000, includeExcluded: false,
+             jobs: Math.max(1, Math.min(4, os.availableParallelism ? os.availableParallelism() : os.cpus().length))};
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     const next = () => argv[++i];
@@ -206,7 +226,8 @@ function parseArgs(argv) {
     else if (k === '--inline') a.inline = true;
     else if (k === '--no-shims') a.shims = false;
     else if (k === '--timeout') a.timeout = parseInt(next(), 10);
-    else if (k === '--jobs') a.jobs = parseInt(next(), 10);
+    else if (k === '--jobs') a.jobs = Math.max(1, Math.min(8, parseInt(next(), 10)));
+    else if (k === '--include-excluded') a.includeExcluded = true;
     else if (k === '-h' || k === '--help') a.help = true;
     else { console.error('unknown argument: ' + k); process.exit(2); }
   }
@@ -214,7 +235,7 @@ function parseArgs(argv) {
 }
 
 async function runCorpus(args) {
-  const items = parseCorpus(args.corpus, args.filter);
+  const items = parseCorpus(args.corpus, args.filter, args.includeExcluded);
   fs.mkdirSync(args.out, {recursive: true});
   const out = path.resolve(args.out);
   const results = new Array(items.length);
@@ -222,51 +243,53 @@ async function runCorpus(args) {
   const t0 = Date.now();
 
   await new Promise((resolveAll) => {
+    const cfg = JSON.stringify({out, png: args.png, shims: args.shims});
     const spawn = () => {
-      const w = new Worker(SELF, {
-        workerData: {out, png: args.png, shims: args.shims},
-        resourceLimits: {maxOldGenerationSizeMb: 1024},
+      const w = fork(SELF, [], {
+        env: {...process.env, OT_MATHJAX_CHILD: '1', OT_MATHJAX_CFG: cfg},
+        execArgv: [`--max-old-space-size=${CHILD_HEAP_MB}`],
+        stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
       });
-      const st = {w, job: null, timer: null, dead: false};
+      const st = {w, job: null, timer: null, dead: false, count: 0};
+      const kill = () => { st.dead = true; clearTimeout(st.timer); try { w.kill('SIGKILL'); } catch {} };
       const finish = (res) => {
         clearTimeout(st.timer);
         const it = items[st.job];
         results[st.job] = {...it, ...res};
         st.job = null;
         done += 1;
-        if (done % 50 === 0) process.stderr.write(`  ${done}/${items.length}\n`);
+        if (done % 100 === 0) process.stderr.write(`  ${done}/${items.length}\n`);
         if (done === items.length) resolveAll();
       };
       const feed = () => {
-        if (next >= items.length) { w.terminate(); st.dead = true; return; }
+        if (next >= items.length) { kill(); return; }
+        if (st.count >= RECYCLE) { kill(); spawn(); return; }
         st.job = next++;
+        st.count += 1;
         const it = items[st.job];
         st.timer = setTimeout(() => {
-          // Hung (MathJax conversion is synchronous): kill the worker, record, respawn.
-          st.dead = true;
-          w.terminate();
+          // Hung (MathJax conversion is synchronous): kill the child, record, respawn.
+          kill();
           finish({ok: false, error: `timeout after ${args.timeout} ms`});
           spawn();
         }, args.timeout);
-        w.postMessage({key: st.job, id: it.id, tex: it.tex, display: it.display});
+        w.send({key: st.job, id: it.id, tex: it.tex, display: it.display});
       };
       w.on('message', (m) => {
+        if (st.dead) return;
         if (m.ready) return feed();
-        if (st.dead || m.key !== st.job) return;
+        if (m.key !== st.job) return;
         finish(m.res);
         feed();
       });
-      w.on('error', (e) => {
+      const died = (why) => {
         if (st.dead) return;
-        st.dead = true;
-        if (st.job != null) finish({ok: false, error: 'worker crashed: ' + String(e && e.message || e)});
-        spawn();
-      });
-      w.on('exit', () => {
-        if (st.dead) return;
-        st.dead = true;
-        if (st.job != null) { finish({ok: false, error: 'worker exited unexpectedly'}); spawn(); }
-      });
+        kill();
+        if (st.job != null) finish({ok: false, error: why});
+        if (next < items.length) spawn();
+      };
+      w.on('error', (e) => died('worker crashed: ' + String(e && e.message || e)));
+      w.on('exit', (code, sig) => died(`worker died (exit ${code}, signal ${sig}), likely out of memory`));
     };
     if (!items.length) return resolveAll();
     for (let i = 0; i < Math.min(args.jobs, items.length); i++) spawn();
@@ -275,7 +298,15 @@ async function runCorpus(args) {
   const keys = ['id', 'file', 'line', 'tex', 'display', 'ok', 'error', 'width_ex', 'height_ex', 'valign_ex',
                 'width', 'height', 'depth', 'metric_source', 'shims', 'png_error'];
   const index = results.map((r) => Object.fromEntries(keys.filter((k) => k in r).map((k) => [k, r[k]])));
-  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index, null, 1) + '\n');
+  const idxPath = path.join(out, 'index.json');
+  let full = index;
+  if (args.filter && fs.existsSync(idxPath)) {
+    // Partial run: merge into the existing index instead of truncating it.
+    const merged = new Map(JSON.parse(fs.readFileSync(idxPath, 'utf8')).map((r) => [r.id, r]));
+    for (const r of index) merged.set(r.id, r);
+    full = [...merged.values()].sort((x, y) => (x.file < y.file ? -1 : x.file > y.file ? 1 : x.line - y.line));
+  }
+  fs.writeFileSync(idxPath, JSON.stringify(full, null, 1) + '\n');
   const ok = index.filter((r) => r.ok).length;
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   console.error(`rendered ${index.length} formulas: ${ok} ok, ${index.length - ok} error, in ${secs}s -> ${out}`);
@@ -287,7 +318,7 @@ async function runCorpus(args) {
   for (const [f, s] of Object.entries(byFile)) console.error(`  ${f.padEnd(22)} ok ${String(s.ok).padStart(4)}  err ${String(s.err).padStart(4)}`);
 }
 
-if (isMainThread) {
+if (!IS_CHILD) {
   process.stderr.on('error', () => {}); // e.g. EPIPE when piped into `head`
   const args = parseArgs(process.argv.slice(2));
   if (args.help || (!args.tex && !(args.corpus && args.out))) {

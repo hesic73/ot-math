@@ -3,7 +3,8 @@
 
 Corpus mode:
     python3 render-lualatex.py --corpus ../../tests/corpus --out out/lualatex
-                               [--filter scripts,fractions] [--jobs N] [--timeout 20] [--keep]
+                               [--filter scripts,fractions] [--jobs N<=4] [--timeout 15] [--keep]
+                               [--include-excluded]
 Single formula (writes <out>/single.svg, prints the index entry as JSON):
     python3 render-lualatex.py --tex '\\frac{a}{b}' [--inline] [--out out/lualatex-single]
 
@@ -11,6 +12,9 @@ Each formula is compiled in its own lualatex run (unicode-math + Latin Modern Ma
 in parallel, with a per-formula wall-clock timeout. The formula is boxed, its \\wd/\\ht/\\dp are
 written to the log, and the box is shipped out on a tightly-cropped standalone page which
 dvisvgm converts to SVG with glyphs as paths (--no-fonts). See README.md for details.
+
+Corpus files listed in EXCLUDED (inputs designed to exhaust resources) are skipped unless
+--include-excluded is given. Run the whole thing under a memory cap (see README.md).
 """
 
 import argparse
@@ -26,6 +30,8 @@ import time
 from pathlib import Path
 
 MATH_FONT = "latinmodern-math.otf"
+EXCLUDED = ("adversarial", "errors")
+MAX_JOBS = 4
 CJK_FALLBACK = "Noto Serif CJK SC"  # covers Han, kana and Hangul; used only via luaotfload fallback
 
 PREAMBLE = r"""\documentclass[10pt,border=%(border)s]{standalone}
@@ -46,6 +52,10 @@ PREAMBLE = r"""\documentclass[10pt,border=%(border)s]{standalone}
   \def\thicksim{\sim}\def\thickapprox{\approx}\def\degree{{}^{\circ}}%%
   \def\circledR{\mathord{\text{\textregistered}}}\def\circledS{\mathord{\text{\textcircled{\scriptsize S}}}}%%
   \def\yen{\mathord{\text{\textyen}}}}
+%% MathJax allows \DeclareMathOperator anywhere; LaTeX makes it preamble-only. An equivalent
+%% that build_document() swaps in inside the formula when it is used.
+\NewDocumentCommand\OTDeclareMathOperator{smm}{\IfBooleanTF{#1}%%
+  {\newcommand#2{\operatorname*{#3}}}{\newcommand#2{\operatorname{#3}}}}
 \directlua{luaotfload.add_fallback("otcjk",{"%(cjk)s:mode=harf;"})}
 \setmainfont{Latin Modern Roman}[RawFeature={fallback=otcjk}]
 \makeatletter
@@ -106,14 +116,17 @@ INLINE_BODY = r"""\begin{document}
 \end{document}
 """
 
-# Display environments that cannot live inside $...$ : typeset as a paragraph instead.
+# Display environments that cannot live inside $...$ : typeset as a paragraph instead. The
+# width is the horizontal ink extent (lines are \hsize wide); the vbox (whose \ht+\dp is the
+# total height LaTeX allots, including row struts) is \vcenter'ed on the math axis so that
+# height/depth follow the same convention as `aligned` and as MathJax's tables.
 DISPLAY_BODY = r"""\begin{document}
 \makeatletter
 \setbox2\vbox{\hsize=345pt \linewidth=\hsize \OT@zeroskips \noindent
 %(tex)s
 \par}%%
 \directlua{ot_inkextent(2)}%%
-\setbox0\hbox to \OTinkwd{\kern-\OTinklo \copy2\hss}%%
+\setbox0\hbox to \OTinkwd{\kern-\OTinklo $\vcenter{\copy2}$\hss}%% centered on the math axis, like aligned
 \OT@report
 \copy0
 \makeatother
@@ -122,13 +135,19 @@ DISPLAY_BODY = r"""\begin{document}
 
 DISPLAY_ENVS = ("align", "gather", "multline", "equation", "flalign", "alignat", "eqnarray")
 RE_TOP_ENV = re.compile(r"\\begin\{(?:%s)\*?\}" % "|".join(DISPLAY_ENVS))
+# Equation numbers/tags make the measured line width meaningless (tag is flushed right in a
+# 345pt line): for these the SVG is still produced but width/height/depth are null.
+RE_TAGGED = re.compile(r"\\tag(?![A-Za-z])|\\begin\{(?:%s)\}" % "|".join(DISPLAY_ENVS))
 RE_NEEDS_DISPLAY = re.compile(r"\\(?:tag|label|notag|nonumber)(?![A-Za-z])|\\begin\{split\}")
 
 
-def parse_corpus(directory, filters=None):
+def parse_corpus(directory, filters=None, include_excluded=False):
     items = []
     for f in sorted(Path(directory).glob("*.txt")):
         stem = f.stem
+        if stem in EXCLUDED and not include_excluded:
+            print(f"skipping excluded corpus file {f.name} (use --include-excluded to force)", file=sys.stderr)
+            continue
         if filters and not any(stem == x or x in stem for x in filters):
             continue
         n = 0
@@ -143,11 +162,21 @@ def parse_corpus(directory, filters=None):
     return items
 
 
+# MathJax starts every formula with fresh macro state, so `\newcommand{\set}` in a formula is
+# legal there even though braket.sty already defines \set. Mirror that: names that the formula
+# itself \newcommand's are \let to \relax first (LaTeX treats \relax as "not defined").
+RE_NEWCMD = re.compile(r"\\newcommand\*?\s*\{?\s*\\([A-Za-z]+)")
+
+
 def build_document(tex, display):
-    pre = PREAMBLE % {"mathfont": MATH_FONT, "cjk": CJK_FALLBACK, "border": "0pt"}
+    undef = "".join(r"\let\%s\relax " % n for n in dict.fromkeys(RE_NEWCMD.findall(tex)))
+    if "DeclareMathOperator" in tex:
+        undef = r"\let\DeclareMathOperator\OTDeclareMathOperator " + undef
+    tex = undef + tex
+    pre = PREAMBLE % {"mathfont": MATH_FONT, "cjk": CJK_FALLBACK, "border": "1pt"}
     if display and (RE_TOP_ENV.search(tex) or RE_NEEDS_DISPLAY.search(tex)):
         # Display lines can have ink above/below the vbox; pad the *page* (not the metrics).
-        pre = PREAMBLE % {"mathfont": MATH_FONT, "cjk": CJK_FALLBACK, "border": "{0pt 3pt}"}
+        pre = PREAMBLE % {"mathfont": MATH_FONT, "cjk": CJK_FALLBACK, "border": "3pt"}
         body_tex = tex if RE_TOP_ENV.search(tex) else r"\begin{equation*}" + tex + r"\end{equation*}"
         return pre + DISPLAY_BODY % {"tex": body_tex}, "display-vbox"
     if display:
@@ -204,6 +233,8 @@ def render_one(item, out_dir, work_root, timeout, keep):
     (work / "f.tex").write_text(doc, encoding="utf-8")
     res = {"ok": False, "error": None, "metric_source": mode,
            "shims": sorted(set(RE_SHIM.findall(item["tex"])))}
+    if "DeclareMathOperator" in item["tex"]:
+        res["shims"].append("DeclareMathOperator-in-body")
     t0 = time.time()
     rc, _, timed_out = run(["lualatex", "-interaction=nonstopmode", "-file-line-error=no", "f.tex"], work, timeout)
     res["seconds"] = round(time.time() - t0, 2)
@@ -216,7 +247,10 @@ def render_one(item, out_dir, work_root, timeout, keep):
         errs.insert(0, f"timeout after {timeout}s")
     elif not m and not errs:
         errs.append(f"no measurement produced (lualatex exit {rc})")
-    if m:
+    tagged = item["display"] and RE_TAGGED.search(item["tex"]) is not None
+    if tagged:
+        res["metric_source"] = "tagged (metrics null)"
+    if m and not tagged:
         wd, ht, dp, quad, xh = (pt(g) for g in m.groups())
         quad = quad or 10.0
         xh = xh or 4.3
@@ -262,8 +296,10 @@ def main():
     ap.add_argument("--filter")
     ap.add_argument("--tex")
     ap.add_argument("--inline", action="store_true")
-    ap.add_argument("--jobs", type=int, default=min(16, os.cpu_count() or 4))
-    ap.add_argument("--timeout", type=float, default=20.0, help="seconds per formula")
+    ap.add_argument("--jobs", type=int, default=MAX_JOBS, help=f"parallel lualatex runs (max {MAX_JOBS})")
+    ap.add_argument("--timeout", type=float, default=15.0, help="wall-clock seconds per lualatex/dvisvgm run")
+    ap.add_argument("--include-excluded", action="store_true",
+                    help="also render %s (dangerous: designed to exhaust resources)" % ", ".join(EXCLUDED))
     ap.add_argument("--keep", action="store_true", help="keep per-formula work dirs and logs")
     a = ap.parse_args()
 
@@ -275,7 +311,7 @@ def main():
         items = [{"id": "single", "file": "-", "line": 0, "tex": a.tex, "display": not a.inline}]
         out = Path(a.out or "out/lualatex-single")
     elif a.corpus and a.out:
-        items = parse_corpus(a.corpus, a.filter.split(",") if a.filter else None)
+        items = parse_corpus(a.corpus, a.filter.split(",") if a.filter else None, a.include_excluded)
         out = Path(a.out)
     else:
         ap.error("need --corpus DIR --out DIR, or --tex TEX")
@@ -285,7 +321,7 @@ def main():
     work_root.mkdir(exist_ok=True)
     t0 = time.time()
     results = [None] * len(items)
-    with cf.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
+    with cf.ThreadPoolExecutor(max_workers=max(1, min(MAX_JOBS, a.jobs))) as ex:
         futs = {ex.submit(render_one, it, out, work_root, a.timeout, a.keep): k for k, it in enumerate(items)}
         done = 0
         for fut in cf.as_completed(futs):
@@ -306,7 +342,15 @@ def main():
         print(json.dumps(index[0], ensure_ascii=False))
         print(f"svg: {out / 'single.svg'}", file=sys.stderr)
         return 0 if index[0]["ok"] else 1
-    (out / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    idx_path = out / "index.json"
+    if a.filter and idx_path.exists():
+        # Partial run: merge into the existing index instead of truncating it.
+        merged = {r["id"]: r for r in json.loads(idx_path.read_text(encoding="utf-8"))}
+        merged.update({r["id"]: r for r in index})
+        full = sorted(merged.values(), key=lambda r: (r.get("file", ""), r.get("line", 0)))
+    else:
+        full = index
+    idx_path.write_text(json.dumps(full, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     ok = sum(1 for r in index if r["ok"])
     print(f"rendered {len(index)} formulas: {ok} ok, {len(index) - ok} error, in {time.time() - t0:.1f}s -> {out}",
           file=sys.stderr)
