@@ -21,9 +21,12 @@ struct Flattener {
         out.items.push_back(item);
     }
 
-    void walk(const Box &b, double x, double y, Color color)
+    void walk(const Box &b, double x, double y, Color color, bool inherit)
     {
-        if (b.color && b.color->a != 0) color = *b.color;
+        if (b.color && b.color->a != 0) {
+            color = *b.color;
+            inherit = false;
+        }
         switch (b.kind) {
         case Box::Kind::Glyph: {
             DisplayItem it;
@@ -34,6 +37,7 @@ struct Flattener {
             it.y = static_cast<float>(y);
             it.size = static_cast<float>(b.size);
             it.color = color;
+            it.inheritsColor = inherit;
             emit(it);
             break;
         }
@@ -46,6 +50,7 @@ struct Flattener {
             it.w = static_cast<float>(b.width);
             it.h = static_cast<float>(b.height + b.depth);
             it.color = color;
+            it.inheritsColor = inherit;
             emit(it);
             break;
         }
@@ -59,6 +64,7 @@ struct Flattener {
             it.thickness = static_cast<float>(b.thickness);
             it.dashed = b.dashed;
             it.color = color;
+            it.inheritsColor = inherit;
             emit(it);
             break;
         }
@@ -71,12 +77,13 @@ struct Flattener {
             it.h = static_cast<float>(b.height + b.depth);
             it.thickness = static_cast<float>(b.thickness);
             it.color = color;
+            it.inheritsColor = inherit;
             emit(it);
             break;
         }
         case Box::Kind::Container: break;
         }
-        for (const auto &c : b.children) walk(*c.box, x + c.x, y + c.y, color);
+        for (const auto &c : b.children) walk(*c.box, x + c.x, y + c.y, color, inherit);
     }
 };
 
@@ -87,7 +94,7 @@ DisplayList flatten(const Box &b, const TypesetOptions &opt)
     dl.height = b.height;
     dl.depth = b.depth;
     Flattener f{dl, opt.maxItems, opt.errorColor};
-    f.walk(b, 0, 0, opt.color);
+    f.walk(b, 0, 0, opt.color, true);
     return dl;
 }
 

@@ -29,6 +29,10 @@ struct DisplayItem {
     float size = 1;          ///< Glyph: font size in em; Line/FrameRect: unused
     float thickness = 0;     ///< Line / FrameRect stroke width
     Color color;
+    /// True when the color is the formula's default color (TypesetOptions::
+    /// color), i.e. not set by \color & co. Renderers may substitute their
+    /// own current color for these items, so one layout serves any color.
+    bool inheritsColor = false;
 };
 
 struct DisplayList {

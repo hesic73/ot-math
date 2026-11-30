@@ -56,6 +56,7 @@ add_library(otmath
   src/layout/layout_parts.cpp
   src/layout/typeset.cpp
   src/output/svg.cpp
+  src/output/outline.cpp
 )
 target_include_directories(otmath
   PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
