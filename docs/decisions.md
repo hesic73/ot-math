@@ -1,0 +1,97 @@
+# Design decisions
+
+Decisions that a reviewer may want to revisit. Each lists the alternative
+and why it was not taken.
+
+## Architecture
+
+1. **Followed the proposed architecture** (tokenizer → expander → parser →
+   AST → Appendix G layout on the OpenType MATH table → display list). No
+   concrete reason to deviate was found.
+2. **Scripts as a wrapper node** (`ScriptsNode{base, sup, sub}`, KaTeX
+   style) instead of sup/sub fields on every noad (TeX style). Equivalent for
+   layout (rule 18a's "is the nucleus a character" is `Box::isChar`), simpler
+   parser. Pre-scripts (`\sideset`, `\prescript`) live on the same node.
+3. **Box tree then flatten**: boxes are immutable `shared_ptr`s with child
+   offsets; the display list is produced in one pass. Cheap enough (whole
+   corpus of ~900 formulas lays out in ~0.3 s including SVG writing).
+4. **Display list in em with y down**, glyphs referenced by (font index,
+   glyph id). The consumer must load the same font files (`FontSet::fontPath`)
+   — for Qt, `QRawFont` from the file + `QGlyphRun` works with glyph ids. An
+   alternative would be emitting outlines (paths); rejected because it bloats
+   the output and loses hinting/caching in Qt.
+5. **Tags are returned separately** (`Formula::tags` with baselines), not
+   placed: only the consumer knows the line width.
+6. **No exceptions across the API.** Internally the parser throws
+   `FatalError` for resource limits and the layouter `LayoutLimit`; both are
+   caught at the entry points.
+7. **No test framework dependency** (none installed, no network): a 100-line
+   harness in `tests/unit/check.h`.
+
+## TeX vs MathJax semantics (where they differ we chose TeX/LaTeX)
+
+8. **Macros are global per `MacroTable`** (MathJax), not group-local (TeX).
+   Users write MathJax-style documents. `\def` inside braces therefore leaks.
+9. **`\color{c}` is a switch** (LaTeX and MathJax 3), so `\color{red}{x}y`
+   colors both x and y. MathJax 2's two-argument form is not emulated.
+10. **Explicit `em`/`pt` spaces do not scale in scripts** (TeX: em is the
+    text font's quad). MathJax scales them. `mu` scales in both.
+11. **`\pmod` uses `\mathchoice`** like MathJax (18 mu in display). The
+    LuaLaTeX oracle measures display formulas as `\hbox{$\displaystyle …$}`,
+    where amsmath's `\if@display` is false (8 mu), so `\pmod` formulas differ
+    from the oracle by 10 mu. Our behaviour matches a real `\[ … \]`.
+12. **Unresolved `\ref`/`\eqref` show `(???)`** (MathJax). A resolver hook
+    (`LabelResolver` in `parser.h`) is declared but not wired yet.
+13. **`\\` outside an environment is ignored** with a warning (MathJax
+    renders nothing for it in inline math). Multi-line top-level displays
+    need `gathered`/`aligned`.
+
+## Layout parameters chosen empirically against LuaLaTeX
+
+The LuaLaTeX oracle (LuaHBTeX + unicode-math + Latin Modern Math) is the
+reference for metrics. Where LuaTeX's OpenType math deviates from a literal
+reading of Appendix G, we followed LuaTeX:
+
+14. **Superscript/subscript baseline drops use the current style's
+    constants**, not the script style's (rule 18a says script font). Fixed
+    ~0.07 em errors on integrals.
+15. **Large operators with `\nolimits`**: superscript at the advance width,
+    subscript pulled left by the italic correction (TeX adds δ to the sup
+    instead; the OpenType convention differs).
+16. **Rule 17 italic correction is kept** for ordinary characters without
+    scripts: measured 568 vs 552 matches (of 761) with vs without.
+17. **Vertical size variants are chosen by ink height+depth**, not the MATH
+    table's advance. This reproduces TeX's choice (e.g. display `\binom`
+    picks the 3.0 em parenthesis).
+18. **Generalized-fraction delimiter sizes 2.40 em (display) / 1.01 em**
+    (TeX's σ20/σ21 are 2.39/1.01; 2.40 reproduces LuaTeX's variant choice
+    with LM Math — revisit for other fonts).
+19. **Horizontal stretchy constructions use an exact-width assembly** when
+    the assembly can be that small (LaTeX's `\rightarrowfill` behaviour)
+    instead of jumping to the next pre-built variant.
+20. **Over/under stretchy arrows are combining accents** (U+20D7, U+20D6,
+    U+20E1, U+20EF, …) as unicode-math does, not stacked arrows; braces and
+    brackets are stacked with a 0.1 em gap measured on the glyph ink.
+21. **`\big`…`\Bigg`** follow amsmath: `\left d \vcenter to X{} \right.`
+    with X = 1.2 em × {1, 1.5, 2, 2.5}, sized by rule 19.
+22. **x-arrows** follow amsmath `\ext@arrow`: labels as limits of the arrow,
+    14 mu of script-style padding.
+23. **Script text uses LM Roman 7/5** (optical sizes), as LaTeX does.
+24. **Array struts** are LaTeX's `\strutbox` (8.4pt/3.6pt) × arraystretch;
+    `aligned`/`split` pair separation 1 em (amsmath `\minalignsep`), display
+    `align` 2 em (LaTeX spreads pairs over the line; we don't know the width).
+
+## Known approximations
+
+* `\boldsymbol` on non-alphanumerics: no bold math font; symbols stay regular
+  (MathJax uses a bold font). A fake-bold flag in the display list could be
+  added.
+* `\mathcal` and `\mathscr` map to the same Unicode script alphabet; LM Math
+  has no roundhand/calligraphic distinction via `ss01`.
+* `\middle` splits the `\left…\right` body into separately laid-out pieces,
+  so inter-atom spacing across a `\middle` is lost (only matters for Bin/Rel
+  neighbours).
+* `\cancel` strokes extend 0.05 em beyond the box (cancel.sty measures
+  differently; height differs from LuaLaTeX by ~0.2 em).
+* Error nodes for a missing argument render nothing (MathJax rejects the
+  whole formula). Consider a visible placeholder for live preview.
