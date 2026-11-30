@@ -1,0 +1,198 @@
+// Layout tests: need the math font. They are skipped (with a message) when
+// no font is available.
+#include "check.h"
+#include "mini_json.h"
+#include "otmath/otmath.h"
+#include "otmath/svg.h"
+
+#include <chrono>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <random>
+#include <sstream>
+
+using namespace otmath;
+
+namespace {
+
+std::shared_ptr<FontSet> fonts()
+{
+    static std::shared_ptr<FontSet> f = [] {
+        std::string err;
+        auto fs = FontSet::load({}, &err);
+        if (!fs) std::cerr << "  [skip] layout tests: " << err << "\n";
+        return fs;
+    }();
+    return f;
+}
+
+Formula ts(std::string_view s, bool display = true)
+{
+    TypesetOptions o;
+    o.display = display;
+    return typeset(*fonts(), s, o);
+}
+
+std::string readFile(const std::string &p)
+{
+    std::ifstream in(p);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+}  // namespace
+
+TEST(layout_basics)
+{
+    if (!fonts()) return;
+    Formula x = ts("x");
+    CHECK(x.list.items.size() == 1);
+    CHECK(x.list.width > 0.4 && x.list.width < 0.7);
+    Formula sup = ts("x^2");
+    CHECK(sup.list.height > x.list.height + 0.2);
+    Formula frac = ts("\\frac{a}{b}");
+    CHECK(frac.list.height > 1.0);
+    CHECK(frac.list.depth > 0.6);
+    Formula tfrac = ts("\\frac{a}{b}", false);
+    CHECK(tfrac.list.height < frac.list.height);
+    // Bin spacing: a+b is wider than a, +, b set tight (\mathord{+}).
+    CHECK(ts("a+b").list.width > ts("a\\mathord{+}b").list.width + 0.3);
+    // Bin at the start becomes Ord (no medium spaces).
+    CHECK_NEAR(ts("+b").list.width, ts("\\mathord{+}b").list.width, 1e-9);
+    // Thick space around relations; none in scripts.
+    CHECK(ts("a=b").list.width > ts("a\\mathord{=}b").list.width + 0.5);
+    CHECK_NEAR(ts("x_{a=b}").list.width, ts("x_{a\\mathord{=}b}").list.width, 1e-9);
+}
+
+TEST(layout_delimiters_grow)
+{
+    if (!fonts()) return;
+    Formula small = ts("\\left(x\\right)");
+    Formula big = ts("\\left(\\frac{\\frac{a}{b}}{\\frac{c}{d}}\\right)");
+    CHECK(big.list.height > small.list.height + 0.6);
+    // Very tall content uses an assembly: many glyphs, no failure.
+    std::string tall = "\\left(\\begin{matrix}";
+    for (int i = 0; i < 30; ++i) tall += "x\\\\";
+    tall += "\\end{matrix}\\right)";
+    Formula t = ts(tall);
+    CHECK(t.list.height + t.list.depth > 30);
+    CHECK(!t.hasErrors());
+}
+
+TEST(layout_tags)
+{
+    if (!fonts()) return;
+    Formula f = ts("x\\tag{1}");
+    CHECK_EQ(f.tags.size(), 1u);
+    Formula g = ts("\\begin{align}a&=b\\tag{A}\\\\c&=d\\tag{B}\\end{align}");
+    CHECK_EQ(g.tags.size(), 2u);
+    if (g.tags.size() == 2) CHECK(g.tags[1].baseline > g.tags[0].baseline + 0.5);
+}
+
+TEST(layout_errors_render_red)
+{
+    if (!fonts()) return;
+    Formula f = ts("a\\undefinedmacro b");
+    CHECK(f.hasErrors());
+    bool red = false;
+    for (const auto &it : f.list.items)
+        if (it.color.r > 150 && it.color.g < 50) red = true;
+    CHECK(red);
+}
+
+TEST(layout_colors)
+{
+    if (!fonts()) return;
+    Formula f = ts("\\color{red}{x}y");
+    CHECK_EQ(f.list.items.size(), 2u);
+    for (const auto &it : f.list.items) CHECK(it.color == (Color{255, 0, 0, 255}));
+    TypesetOptions o;
+    o.color = Color{10, 20, 30, 255};
+    Formula g = typeset(*fonts(), "z", o);
+    CHECK(g.list.items.at(0).color == o.color);
+}
+
+TEST(layout_cjk_fallback)
+{
+    if (!fonts()) return;
+    Formula f = ts("\\text{中文}");
+    CHECK_EQ(f.list.items.size(), 2u);
+    bool fallback = false;
+    for (const auto &it : f.list.items)
+        if (it.font != 0 && it.glyph != 0) fallback = true;
+    CHECK(fallback);
+}
+
+// Every corpus formula (including errors and adversarial inputs) must lay
+// out without throwing and quickly.
+TEST(layout_corpus_smoke)
+{
+    if (!fonts()) return;
+    const char *files[] = {"errors", "adversarial", "scripts", "realworld", "matrices", "environments", "mhchem"};
+    for (const char *f : files) {
+        std::ifstream in(std::string(OTMATH_SOURCE_DIR) + "/tests/corpus/" + f + ".txt");
+        std::string line;
+        while (std::getline(in, line)) {
+            if (line.empty() || line[0] == '#') continue;
+            if (line.rfind("@inline ", 0) == 0) line = line.substr(8);
+            auto t0 = std::chrono::steady_clock::now();
+            Formula r = ts(line);
+            double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            if (ms > 500) std::cerr << "  slow (" << ms << " ms): " << line.substr(0, 60) << "\n";
+            CHECK(ms < 2000);
+            CHECK(std::isfinite(r.list.width) && std::isfinite(r.list.height));
+            CHECK(r.list.items.size() <= TypesetOptions{}.maxItems);
+        }
+    }
+}
+
+// Random token soup: must never crash, hang or blow up.
+TEST(layout_fuzz)
+{
+    if (!fonts()) return;
+    const char *vocab[] = {"x", "1", "+", "=", "{", "}", "^", "_", "&", "\\\\", "\\frac", "\\sqrt", "[", "]",
+                           "\\left(", "\\right)", "\\middle|", "\\begin{matrix}", "\\end{matrix}", "\\begin{align}",
+                           "\\end{align}", "\\text{", "$", "\\hat", "\\overbrace", "\\sum", "\\int", "\\limits",
+                           "\\color{red}", "\\def\\a#1{#1#1}", "\\a", "\\newcommand{\\b}[1]{\\b{#1}}", "\\b",
+                           "\\tag{1}", "\\not", "\\xrightarrow", "\\boxed", "\\cancel", "\\over", "'", "#", "%",
+                           "\\hspace{1em}", "\\rule{1em}{1em}", "\\mathbb", "\\operatorname", "\\big(", "\\genfrac",
+                           "\\substack", "\\sideset", "\\phantom", "\\mathchoice", "\\unicode{x41}", "~", " "};
+    std::mt19937 rng(12345);
+    std::uniform_int_distribution<size_t> pick(0, sizeof(vocab) / sizeof(vocab[0]) - 1);
+    std::uniform_int_distribution<int> len(1, 40);
+    for (int iter = 0; iter < 3000; ++iter) {
+        std::string s;
+        const int n = len(rng);
+        for (int k = 0; k < n; ++k) s += vocab[pick(rng)];
+        Formula f = ts(s, iter % 2 == 0);
+        CHECK(std::isfinite(f.list.width));
+    }
+}
+
+// Golden metrics against LuaLaTeX (unicode-math + Latin Modern Math). The
+// floor guards against regressions; raise it when layout improves.
+TEST(layout_golden_lualatex)
+{
+    if (!fonts()) return;
+    if (fonts()->fontPath(0).find("latinmodern-math") == std::string::npos) {
+        std::cerr << "  [skip] golden metrics need Latin Modern Math\n";
+        return;
+    }
+    auto entries = minijson::parseArrayOfObjects(readFile(std::string(OTMATH_SOURCE_DIR) + "/tests/golden/lualatex-metrics.json"));
+    int total = 0, within = 0;
+    const double tol = 0.05;
+    for (auto &e : entries) {
+        if (!e["ok"].b || e["width"].type != minijson::Value::Type::Number) continue;
+        Formula f = ts(e["tex"].s, e["display"].b);
+        ++total;
+        const double dw = std::abs(f.list.width - e["width"].n);
+        const double dh = std::abs(f.list.height - e["height"].n);
+        const double dd = std::abs(f.list.depth - e["depth"].n);
+        if (dw <= tol && dh <= tol && dd <= tol) ++within;
+    }
+    std::cerr << "  golden (lualatex): " << within << "/" << total << " within " << tol << "em\n";
+    constexpr int kFloor = 580;
+    CHECK(within >= kFloor);
+}
