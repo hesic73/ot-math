@@ -110,10 +110,17 @@ public:
     /// Row of the innermost display environment being parsed (for \tag/\label).
     ArrayRow *currentRow = nullptr;
     bool inTagEnvironment = false;
+    /// \notag outside a row (the equation environment).
+    bool topNoTag = false;
     NodePtr topTag;
     std::string topTagText;
     std::string topLabel;
     std::vector<LabelInfo> labels;
+    int equationsUsed = 0;
+
+    /// Next automatic equation number, or 0 when numbering is off.
+    /// Increments the counter when it returns a number.
+    int takeEquationNumber();
 
     /// Creates a SymbolNode for a math character, applying the current font.
     NodePtr makeSymbol(const SymbolInfo &info, const Token &tok, std::string name = {});

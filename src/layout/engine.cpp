@@ -43,8 +43,9 @@ static std::string cacheKey(std::string_view latex, const TypesetOptions &o, uin
     };
     color(o.color);
     color(o.errorColor);
-    k += std::to_string(context) + ':' + std::to_string(o.maxItems) + ':' + std::to_string(o.limits.maxExpansions) + ':'
-       + std::to_string(o.limits.maxDepth) + ':' + std::to_string(o.limits.maxSourceBytes) + '|';
+    k += std::to_string(context) + ':' + std::to_string(o.equationNumber) + ':' + std::to_string(o.maxItems) + ':' +
+         std::to_string(o.limits.maxExpansions) + ':' + std::to_string(o.limits.maxDepth) + ':' +
+         std::to_string(o.limits.maxSourceBytes) + '|';
     k.append(latex);
     return k;
 }

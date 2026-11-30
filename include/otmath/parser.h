@@ -74,6 +74,11 @@ struct ParseOptions {
     /// Resolves \ref/\eqref labels to their displayed number (e.g. "3.1").
     /// Unresolved labels show "???" like MathJax.
     LabelResolver resolveLabel;
+    /// First automatic equation number for unstarred display environments
+    /// (equation, align, gather, multline, eqnarray). 0 disables numbering;
+    /// explicit \tag still works. \notag/\nonumber skips a row without
+    /// consuming a number. \tag replaces the number and does not consume one.
+    int equationNumber = 0;
 };
 
 /// A \label found in the formula, with the text of the tag it labels (empty
@@ -94,6 +99,9 @@ struct ParseResult {
     /// All labels (top level and environment rows).
     std::vector<LabelInfo> labels;
     std::vector<Diagnostic> diagnostics;
+    /// How many automatic equation numbers this formula consumed.
+    /// The next formula should start at equationNumber + equationsUsed.
+    int equationsUsed = 0;
     bool hasErrors() const;
 };
 

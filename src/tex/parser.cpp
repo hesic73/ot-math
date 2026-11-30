@@ -966,6 +966,12 @@ void Parser::parseTextInto(TextNode &node, TextStyle style, std::optional<Color>
 
 // ---------------------------------------------------------------------------
 
+int Parser::takeEquationNumber()
+{
+    if (options_.equationNumber <= 0) return 0;
+    return options_.equationNumber + equationsUsed++;
+}
+
 ParseResult Parser::run()
 {
     ParseResult result;
@@ -976,6 +982,7 @@ ParseResult Parser::run()
         if (!topLabel.empty()) labels.insert(labels.begin(), LabelInfo{topLabel, topTagText, -1});
         result.label = std::move(topLabel);
         result.labels = std::move(labels);
+        result.equationsUsed = equationsUsed;
     } catch (const FatalError &e) {
         auto list = std::make_unique<MathListNode>();
         auto err = std::make_unique<ErrorNode>();

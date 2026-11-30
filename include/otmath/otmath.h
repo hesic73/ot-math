@@ -32,14 +32,19 @@ struct TypesetOptions {
     size_t maxItems = 200000;
     /// Resolves \ref/\eqref (see ParseOptions::resolveLabel).
     LabelResolver resolveLabel;
+    /// See ParseOptions::equationNumber. 0 keeps today's unnumbered default.
+    int equationNumber = 0;
 };
 
 struct Formula {
     DisplayList list;
     std::vector<PlacedTag> tags;
     /// \label definitions with their tag text, for building a label map.
+    /// Automatic numbers are recorded here the same way as \tag text.
     std::vector<LabelInfo> labels;
     std::vector<Diagnostic> diagnostics;
+    /// See ParseResult::equationsUsed.
+    int equationsUsed = 0;
     bool hasErrors() const;
 };
 

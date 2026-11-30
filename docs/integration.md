@@ -86,10 +86,20 @@ opt.resolveLabel = [&map](std::string_view l) -> std::optional<std::string> {
 ```
 
 with a context number that changes when the map changes. Unresolved labels
-render as `???` (MathJax) and produce a warning diagnostic. Automatic numbering of untagged equations is not implemented yet (MathJax's
-default is no numbering either); open-typora can emulate it by inserting
-`\tag{n}`. `\ce` and `\pu` typeset a common mhchem subset (formulas, charges,
-isotopes, reaction arrows, states, bonds, units) with no extra API.
+render as `???` (MathJax) and produce a warning diagnostic. Automatic numbering is off unless `TypesetOptions::equationNumber` is set to
+the next number (0, the default, matches MathJax's unnumbered default and
+does not change existing callers). Unstarred `equation`, `align`, `gather`,
+`multline` and `eqnarray` then consume numbers: one for `equation` and
+`multline` (the multline number sits on the last line), one per row for the
+others. `\notag`/`\nonumber` skip a row without consuming a number. `\tag`
+replaces the number and does not consume one. `Formula::equationsUsed` is
+how many numbers the formula took; the next call should pass
+`equationNumber + equationsUsed`. A `\label` records that number in
+`Formula::labels`, the same way it records `\tag` text. The number is part
+of the `Engine` cache key.
+
+`\ce` and `\pu` typeset a common mhchem subset (formulas, charges, isotopes,
+reaction arrows, states, bonds, units) with no extra API.
 
 ### Tags
 

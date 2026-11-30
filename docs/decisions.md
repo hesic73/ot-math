@@ -53,6 +53,11 @@ and why it was not taken.
 12. **`\ref`/`\eqref` resolve through a caller-supplied `LabelResolver`**;
     unresolved ones show `???` (MathJax) with a warning. `Formula::labels`
     reports `\label`s with their tag text so the caller can build the map.
+12a. **Automatic equation numbers are opt-in** (`equationNumber == 0` by
+    default, so a caller that only uses `\tag` is unchanged). The counter
+    lives with the caller: `Formula::equationsUsed` is how many numbers the
+    formula consumed. `\tag` does not consume a number; `\notag` skips the
+    row. `multline` numbers only its last line, as amsmath does.
 13. **`\\` outside an environment is ignored** with a warning (MathJax
     renders nothing for it in inline math). Multi-line top-level displays
     need `gathered`/`aligned`.

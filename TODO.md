@@ -68,7 +68,11 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
 
 ### Integration
 - [ ] Wire into open-typora (coordinator does this; see docs/integration.md)
-- [ ] Automatic equation numbering (only explicit `\tag` today)
+- [x] Automatic equation numbering: `TypesetOptions::equationNumber` (0 = off,
+      so existing callers are unchanged) and `Formula::equationsUsed`.
+      Unstarred equation/multline take one number; align/gather/eqnarray take
+      one per row. `\notag`/`\nonumber` skip, `\tag` replaces and does not
+      consume. `\label` records the number. The number is in the Engine cache key.
 - [ ] Hook parse diagnostics into the editor (spans are byte offsets into the source)
 
 ### Coverage gaps (MathJax TeX input)

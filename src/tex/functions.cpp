@@ -860,6 +860,7 @@ Fn buildFunctions()
     };
     f["notag"] = [](Parser &p, const Token &) -> NodePtr {
         if (p.currentRow) p.currentRow->noTag = true;
+        else p.topNoTag = true;
         return nullptr;
     };
     f["nonumber"] = f["notag"];

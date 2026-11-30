@@ -2,6 +2,7 @@
 // no font is available.
 #include "check.h"
 #include "mini_json.h"
+#include "otmath/engine.h"
 #include "otmath/otmath.h"
 #include "otmath/svg.h"
 
@@ -291,10 +292,33 @@ TEST(layout_golden_lualatex)
     CHECK(within >= kFloor);
 }
 
-#include "otmath/engine.h"
-
 #include <atomic>
 #include <thread>
+
+TEST(layout_equation_numbers)
+{
+    if (!fonts()) return;
+    TypesetOptions o;
+    o.equationNumber = 7;
+    Formula eq = typeset(*fonts(), "\\begin{equation} a=b \\label{e} \\end{equation}", o);
+    CHECK(eq.equationsUsed == 1);
+    CHECK(eq.tags.size() == 1);
+    CHECK(!eq.labels.empty() && eq.labels[0].tag == "7");
+    Formula star = typeset(*fonts(), "\\begin{equation*} a=b \\end{equation*}", o);
+    CHECK(star.equationsUsed == 0);
+    CHECK(star.tags.empty());
+    // Different numbers must not share an Engine cache entry.
+    std::string err;
+    auto engine = Engine::create(&err);
+    if (!engine) return;
+    TypesetOptions a = o;
+    TypesetOptions b = o;
+    b.equationNumber = 8;
+    auto fa = engine->typeset("\\begin{equation} x \\end{equation}", a);
+    auto fb = engine->typeset("\\begin{equation} x \\end{equation}", b);
+    CHECK(fa.get() != fb.get());
+    CHECK(fa->equationsUsed == 1 && fb->equationsUsed == 1);
+}
 
 TEST(engine_cache_and_threads)
 {

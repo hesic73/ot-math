@@ -70,6 +70,25 @@ const std::unordered_map<std::string, EnvSpec> &envTable()
     return t;
 }
 
+NodePtr parenTag(Parser &p, const std::string &num, SourceSpan span)
+{
+    auto t = p.make<TextNode>(span);
+    auto run = p.make<TextRunNode>(span);
+    run->text = "(" + num + ")";
+    t->items.push_back(std::move(run));
+    return t;
+}
+
+/// Assigns one automatic number to a row that has neither \tag nor \notag.
+void numberRow(Parser &p, ArrayRow &row, SourceSpan span)
+{
+    if (row.noTag || row.tag) return;
+    const int n = p.takeEquationNumber();
+    if (n <= 0) return;
+    row.tagText = std::to_string(n);
+    row.tag = parenTag(p, row.tagText, span);
+}
+
 bool parseColumnSpec(Parser &p, const Token &cmd, const std::vector<Token> &toks, ArrayNode &arr)
 {
     int pendingRules = 0;
@@ -323,11 +342,22 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         arr->rowGap = 0.3;
         break;
     case K::Equation: {
-        // A plain display: parse the body as a list.
+        // A plain display: parse the body as a list. \tag/\notag land on the
+        // formula, not on a row (currentRow is null).
         auto saved = p.currentRow;
+        const bool savedNoTag = p.topNoTag;
         p.currentRow = nullptr;
+        p.topNoTag = false;
         auto body = p.parseList(StopEnd);
         p.currentRow = saved;
+        if (!name.empty() && name.back() != '*' && !p.topNoTag && !p.topTag) {
+            const int n = p.takeEquationNumber();
+            if (n > 0) {
+                p.topTagText = std::to_string(n);
+                p.topTag = parenTag(p, p.topTagText, beginTok.span);
+            }
+        }
+        p.topNoTag = savedNoTag;
         if (p.ex().peek().isCommand("end")) {
             Token e = p.ex().next();
             auto endName = p.parseStringArg(e);
@@ -392,19 +422,31 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
             p.diag(Diagnostic::Severity::Error, "\\begin{" + name + "} ended by \\end{" + endName.value_or("") + "}", e.span);
     }
 
+    // A trailing \\ leaves an empty last row: drop it, keeping its \hline.
+    if (arr->rows.size() > 1) {
+        ArrayRow &last = arr->rows.back();
+        if (last.cells.size() == 1 && last.cells[0]->as<MathListNode>()->items.empty() && !last.tag &&
+            last.label.empty()) {
+            arr->linesBelow = last.linesAbove;
+            arr->rows.pop_back();
+        }
+    }
+
+    // Automatic numbers, then labels, so \label records the number just assigned.
+    const bool starred = !name.empty() && name.back() == '*';
+    if (spec->display && !p.currentRow && !starred) {
+        const bool perRow = spec->kind == K::Align || spec->kind == K::Gather || spec->kind == K::Eqnarray;
+        if (perRow) {
+            for (ArrayRow &row : arr->rows) numberRow(p, row, beginTok.span);
+        } else if (spec->kind == K::Multline && !arr->rows.empty()) {
+            // amsmath puts the single multline number on the last line.
+            numberRow(p, arr->rows.back(), beginTok.span);
+        }
+    }
     if (spec->display && !p.currentRow) {
         for (size_t i = 0; i < arr->rows.size(); ++i)
             if (!arr->rows[i].label.empty())
                 p.labels.push_back(LabelInfo{arr->rows[i].label, arr->rows[i].tagText, static_cast<int>(i)});
-    }
-
-    // A trailing \\ leaves an empty last row: drop it, keeping its \hline.
-    if (arr->rows.size() > 1) {
-        ArrayRow &last = arr->rows.back();
-        if (last.cells.size() == 1 && last.cells[0]->as<MathListNode>()->items.empty() && !last.tag) {
-            arr->linesBelow = last.linesAbove;
-            arr->rows.pop_back();
-        }
     }
 
     NodePtr result = std::move(arr);

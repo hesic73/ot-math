@@ -261,6 +261,54 @@ TEST(parser_errors_recover)
     CHECK(ok("\\ce{H2O + CO2 -> H2CO3}"));
 }
 
+TEST(parser_equation_numbers)
+{
+    auto parsed = [](const char *src, int start) {
+        ParseOptions o;
+        o.equationNumber = start;
+        return parse(src, o);
+    };
+    auto tagOf = [](const ParseResult &r, std::string_view name) -> std::string {
+        for (const auto &l : r.labels)
+            if (l.name == name) return l.tag;
+        return {};
+    };
+    // Default: no automatic numbers.
+    ParseResult off = parse("\\begin{equation} a=b \\label{e} \\end{equation}");
+    CHECK(off.equationsUsed == 0);
+    CHECK(tagOf(off, "e").empty());
+    CHECK(!off.tag);
+
+    ParseResult eq = parsed("\\begin{equation} a=b \\label{e} \\end{equation}", 3);
+    CHECK(eq.equationsUsed == 1);
+    CHECK_EQ(tagOf(eq, "e"), "3");
+    CHECK(eq.tag);
+
+    ParseResult starred = parsed("\\begin{equation*} a=b \\label{e} \\end{equation*}", 3);
+    CHECK(starred.equationsUsed == 0);
+    CHECK(!starred.tag);
+
+    ParseResult tagged = parsed("\\begin{equation} a=b \\tag{*} \\label{e} \\end{equation}", 3);
+    CHECK(tagged.equationsUsed == 0);
+    CHECK_EQ(tagOf(tagged, "e"), "*");
+
+    ParseResult notag = parsed("\\begin{equation} a=b \\notag \\label{e} \\end{equation}", 3);
+    CHECK(notag.equationsUsed == 0);
+    CHECK(tagOf(notag, "e").empty());
+
+    ParseResult al = parsed("\\begin{align} a&=b \\label{a} \\\\ c&=d \\notag \\\\ e&=f \\label{e} \\end{align}", 5);
+    CHECK(al.equationsUsed == 2);
+    CHECK_EQ(tagOf(al, "a"), "5");
+    CHECK_EQ(tagOf(al, "e"), "6");
+
+    ParseResult ml = parsed("\\begin{multline} a \\\\ b \\label{m} \\end{multline}", 1);
+    CHECK(ml.equationsUsed == 1);
+    CHECK_EQ(tagOf(ml, "m"), "1");
+
+    ParseResult gather = parsed("\\begin{gather*} a \\\\ b \\end{gather*}", 1);
+    CHECK(gather.equationsUsed == 0);
+}
+
 TEST(parser_limits)
 {
     auto fatal = [](std::string_view s, Limits l = {}) {
