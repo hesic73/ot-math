@@ -100,6 +100,9 @@ private:
     const font::OtFont &mf_;
     TypesetOptions opt_;
     int depth_ = 0;
+    /// Current size factor from \Large etc. (multiplies every scale).
+    double sizeFactor_ = 1.0;
+    friend struct SizeScope;
     size_t boxBudget_ = 0;
     bool topLevelArrayContext_ = false;
     friend struct DepthScope;
@@ -107,6 +110,18 @@ private:
 
 struct LayoutLimit : std::runtime_error {
     using std::runtime_error::runtime_error;
+};
+
+/// Sets the size factor for a scope. In list entries the factor is absolute
+/// for that entry (collected per item), in nested layout it is relative.
+struct SizeScope {
+    Layouter &l;
+    double saved;
+    SizeScope(Layouter &ll, double factor, bool absolute = true) : l(ll), saved(ll.sizeFactor_)
+    {
+        if (factor != 1.0 || absolute) l.sizeFactor_ = absolute ? factor : saved * factor;
+    }
+    ~SizeScope() { l.sizeFactor_ = saved; }
 };
 
 struct DepthScope {

@@ -521,11 +521,18 @@ Fn buildFunctions()
             return n;
         };
     }
-    for (const char *n : {"tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE",
-                          "huge", "Huge"}) {
-        f[n] = [](Parser &p, const Token &c) -> NodePtr {
-            p.diag(Diagnostic::Severity::Warning, "Size command \\" + c.name + " is not supported yet; ignored", c.span);
-            return nullptr;
+    // LaTeX's 10pt class sizes (MathJax uses the same names; \Tiny is MathJax-only).
+    const std::pair<const char *, double> sizes[] = {
+        {"tiny", 0.5}, {"Tiny", 0.6}, {"scriptsize", 0.7}, {"footnotesize", 0.8}, {"small", 0.9},
+        {"normalsize", 1.0}, {"large", 1.2}, {"Large", 1.44}, {"LARGE", 1.728}, {"huge", 2.074}, {"Huge", 2.488},
+    };
+    for (const auto &[n, factor] : sizes) {
+        const double k = factor;
+        f[n] = [k](Parser &p, const Token &c) -> NodePtr {
+            auto s = p.make<SizeNode>(c.span);
+            s->factor = k;
+            s->body = p.parseList(p.currentStops());
+            return s;
         };
     }
 

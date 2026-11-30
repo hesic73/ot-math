@@ -99,6 +99,7 @@ enum class NodeKind : uint8_t {
     Rule,
     Not,           ///< \not applied to something with no precomposed negation
     Choice,        ///< \mathchoice
+    Size,          ///< \Large etc. (switch form, like \color)
     Error,
 };
 
@@ -268,6 +269,10 @@ struct ColumnSpec {
     Align align = Align::Center;
     int rulesBefore = 0;  ///< number of '|' before this column (only first column uses it fully)
     bool dashedBefore = false;
+    /// @{...} / !{...} material before this column. With @ it replaces the
+    /// inter-column space on this side; with ! the space is kept.
+    std::shared_ptr<const MathListNode> before;
+    bool beforeKeepsSpace = false;
 };
 
 struct ArrayRow {
@@ -288,6 +293,8 @@ struct ArrayNode : Node {
     std::string env;  ///< environment name, for diagnostics/dumps
     std::vector<ColumnSpec> columns;  ///< may be shorter than the widest row; missing => defaultAlign/alternating
     int rulesAfterLast = 0;           ///< '|' after the last column
+    std::shared_ptr<const MathListNode> afterLast;  ///< @{...} after the last column
+    bool afterLastKeepsSpace = false;
     std::vector<ArrayRow> rows;
     int linesBelow = 0;  ///< \hline after the last row
     /// Pattern for columns past `columns`: Center (matrix) or AlternateRL (align: r,l,r,l...)
@@ -425,6 +432,15 @@ struct ChoiceNode : Node {
     static constexpr NodeKind Kind = NodeKind::Choice;
     ChoiceNode() : Node(Kind) {}
     NodePtr display, text, script, scriptScript;
+};
+
+/// \tiny ... \Huge: scales everything in the rest of the group.
+struct SizeNode : Node {
+    static constexpr NodeKind Kind = NodeKind::Size;
+    SizeNode() : Node(Kind) {}
+    double factor = 1;  ///< relative to \normalsize (LaTeX 10pt sizes)
+    std::unique_ptr<MathListNode> body;
+    AtomClass atomClass() const override { return AtomClass::None; }
 };
 
 /// Something that could not be parsed. Rendered as the offending source in red

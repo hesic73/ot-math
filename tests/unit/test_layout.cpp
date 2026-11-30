@@ -245,3 +245,18 @@ TEST(layout_placeholders)
         else CHECK(frames >= 1);
     }
 }
+
+TEST(layout_sizes_and_array_material)
+{
+    if (!fonts()) return;
+    const double normal = ts("x^2").list.width;
+    CHECK_NEAR(ts("\\Large x^2").list.width, normal * 1.44, 1e-6);
+    CHECK_NEAR(ts("{\\tiny x^2}").list.width, normal * 0.5, 1e-6);
+    // The size switch ends with the group.
+    CHECK_NEAR(ts("{\\Huge x}x").list.width, ts("x").list.width * 3.488 - 0, 0.2);
+    const double padded = ts("\\begin{array}{c}x\\end{array}").list.width;
+    const double tight = ts("\\begin{array}{@{}c@{}}x\\end{array}").list.width;
+    CHECK_NEAR(padded - tight, 1.0, 1e-6);
+    const double withDot = ts("\\begin{array}{r@{.}l}3&14\\end{array}").list.width;
+    CHECK_NEAR(withDot, ts("3.14").list.width + 1.0, 1e-6);  // outer \\arraycolsep stays
+}

@@ -307,6 +307,13 @@ void dumpTo(std::string &o, const Node *n)
         o += ")";
         return;
     }
+    case NodeKind::Size: {
+        auto *z = static_cast<const SizeNode *>(n);
+        o += "(size " + num(z->factor) + " ";
+        dumpTo(o, z->body.get());
+        o += ")";
+        return;
+    }
     case NodeKind::Error: o += "(error \"" + static_cast<const ErrorNode *>(n)->source + "\")"; return;
     }
 }

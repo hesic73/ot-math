@@ -602,19 +602,34 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
             x += ruleW + (r + 1 < count ? ruleSep : 0);
         }
     };
+    // @{...} material: (x, box) placed on every row.
+    std::vector<std::pair<double, BoxPtr>> material;
+    auto replacesSpace = [&](size_t j) {
+        if (j < n.columns.size()) return n.columns[j].before && !n.columns[j].beforeKeepsSpace;
+        if (j == ncols) return n.afterLast && !n.afterLastKeepsSpace;
+        return false;
+    };
+    auto addMaterial = [&](const std::shared_ptr<const MathListNode> &m) {
+        if (!m) return;
+        BoxPtr b = layoutList(*m, cellStyle);
+        material.push_back({x, b});
+        x += b->width;
+    };
     for (size_t j = 0; j < ncols; ++j) {
         const ColumnSpec *spec = j < n.columns.size() ? &n.columns[j] : nullptr;
         if (spec) addRules(spec->rulesBefore, spec->dashedBefore);
+        if (spec) addMaterial(spec->before);
         if (n.alignPairs) {
             if (j > 0 && j % 2 == 0) x += sep;
         } else {
-            if (j > 0 || n.outerPadding) x += (j > 0 ? sep / 2 : sep / 2);
+            if ((j > 0 || n.outerPadding) && !replacesSpace(j)) x += sep / 2;
         }
         colX[j] = x;
         x += colW[j];
-        if (!n.alignPairs && (j + 1 < ncols || n.outerPadding)) x += sep / 2;
+        if (!n.alignPairs && (j + 1 < ncols || n.outerPadding) && !replacesSpace(j + 1)) x += sep / 2;
     }
     addRules(n.rulesAfterLast, false);
+    addMaterial(n.afterLast);
     const double totalW = x;
 
     // Row positions (baselines), top to bottom starting at 0.
@@ -663,6 +678,7 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
             }
             bb.add(cx, offset + rowY[i], b);
         }
+        for (const auto &[mx, mb] : material) bb.add(mx, offset + rowY[i], mb);
         if (topLevel && n.rows[i].tag && !n.rows[i].noTag) rowTags.push_back({n.rows[i].tag.get(), offset + rowY[i]});
     }
     for (auto [rx, dashed] : vrules) {

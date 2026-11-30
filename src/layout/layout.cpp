@@ -59,10 +59,11 @@ void Layouter::checkBudget()
 double Layouter::scale(const Style &s) const
 {
     switch (s.level) {
-    case StyleLevel::Script: return mf_.percentConstant(HB_OT_MATH_CONSTANT_SCRIPT_PERCENT_SCALE_DOWN) / 100.0;
+    case StyleLevel::Script:
+        return sizeFactor_ * mf_.percentConstant(HB_OT_MATH_CONSTANT_SCRIPT_PERCENT_SCALE_DOWN) / 100.0;
     case StyleLevel::ScriptScript:
-        return mf_.percentConstant(HB_OT_MATH_CONSTANT_SCRIPT_SCRIPT_PERCENT_SCALE_DOWN) / 100.0;
-    default: return 1.0;
+        return sizeFactor_ * mf_.percentConstant(HB_OT_MATH_CONSTANT_SCRIPT_SCRIPT_PERCENT_SCALE_DOWN) / 100.0;
+    default: return sizeFactor_;
     }
 }
 
@@ -70,7 +71,8 @@ double Layouter::toEm(const Dimen &d, const Style &s) const
 {
     // mu scale with the style; other units are absolute (TeX semantics: an
     // \hspace{1em} in a subscript is still a full text em).
-    return d.unit == Dimen::Unit::Mu ? d.value * mu(s) : d.value;
+    // Size commands (\Large) do scale em units: they change the font size.
+    return d.unit == Dimen::Unit::Mu ? d.value * mu(s) : d.value * sizeFactor_;
 }
 
 // ---------------------------------------------------------------------------
@@ -118,11 +120,13 @@ struct Entry {
     const Node *node = nullptr;
     Style style;
     std::optional<Color> color;
+    double size = 1;
     AtomClass cls = AtomClass::None;
     BoxPtr box;
 };
 
-void collect(const std::vector<const Node *> &items, Style &style, std::optional<Color> color, std::vector<Entry> &out);
+void collect(const std::vector<const Node *> &items, Style &style, std::optional<Color> color, double size,
+             std::vector<Entry> &out);
 
 std::vector<const Node *> pointers(const MathListNode &list)
 {
@@ -132,7 +136,8 @@ std::vector<const Node *> pointers(const MathListNode &list)
     return v;
 }
 
-void collect(const std::vector<const Node *> &items, Style &style, std::optional<Color> color, std::vector<Entry> &out)
+void collect(const std::vector<const Node *> &items, Style &style, std::optional<Color> color, double size,
+             std::vector<Entry> &out)
 {
     for (const Node *item : items) {
         if (!item) continue;
@@ -141,16 +146,21 @@ void collect(const std::vector<const Node *> &items, Style &style, std::optional
             continue;
         }
         if (auto *ml = item->as<MathListNode>(); ml && ml->transparent) {
-            collect(pointers(*ml), style, color, out);
+            collect(pointers(*ml), style, color, size, out);
             continue;
         }
         if (auto *cn = item->as<ColorNode>(); cn && cn->transparent) {
             std::optional<Color> c = cn->color.a == 0 ? color : std::optional<Color>(cn->color);
-            if (cn->body) collect(pointers(*cn->body), style, c, out);
+            if (cn->body) collect(pointers(*cn->body), style, c, size, out);
+            continue;
+        }
+        if (auto *sz = item->as<SizeNode>()) {
+            if (sz->body) collect(pointers(*sz->body), style, color, size * sz->factor, out);
             continue;
         }
         Entry e;
         e.node = item;
+        e.size = size;
         e.style = style;
         e.color = color;
         e.cls = item->atomClass();
@@ -166,7 +176,7 @@ BoxPtr Layouter::layoutSeq(const std::vector<const Node *> &items, Style style)
 {
     DepthScope guard(*this);
     std::vector<Entry> entries;
-    collect(items, style, std::nullopt, entries);
+    collect(items, style, std::nullopt, 1.0, entries);
 
     // Rules 5 and 6: Bin atoms in non-binary positions become Ord.
     int prev = -1;
@@ -189,11 +199,13 @@ BoxPtr Layouter::layoutSeq(const std::vector<const Node *> &items, Style style)
     }
     if (prev >= 0 && entries[prev].cls == AtomClass::Bin) entries[prev].cls = AtomClass::Ord;
 
+    const double baseSize = sizeFactor_;
     std::vector<BoxPtr> boxes;
     boxes.reserve(entries.size() * 2);
     int lastAtom = -1;
     for (size_t i = 0; i < entries.size(); ++i) {
         Entry &e = entries[i];
+        SizeScope sizeScope(*this, baseSize * e.size);
         BoxPtr b;
         if (auto *sym = e.node->as<SymbolNode>()) b = symbol(*sym, e.style, false);
         else b = layoutNode(*e.node, e.style);
@@ -307,6 +319,11 @@ BoxPtr Layouter::layoutNode(const Node &node, Style style)
                          : style.level == StyleLevel::Script  ? c.script.get()
                                                               : c.scriptScript.get();
         return layoutArg(pick, style);
+    }
+    case NodeKind::Size: {
+        auto &z = static_cast<const SizeNode &>(node);
+        SizeScope scope(*this, sizeFactor_ * z.factor, true);
+        return z.body ? layoutList(*z.body, style) : makeEmpty();
     }
     case NodeKind::Error: return error(static_cast<const ErrorNode &>(node), style);
     }

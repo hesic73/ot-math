@@ -74,6 +74,8 @@ bool parseColumnSpec(Parser &p, const Token &cmd, const std::vector<Token> &toks
 {
     int pendingRules = 0;
     bool pendingDashed = false;
+    std::shared_ptr<const MathListNode> pendingMaterial;
+    bool pendingKeep = false;
     size_t guard = 0;
     std::vector<Token> work(toks.rbegin(), toks.rend());  // stack
     auto popGroup = [&]() -> std::vector<Token> {
@@ -110,6 +112,10 @@ bool parseColumnSpec(Parser &p, const Token &cmd, const std::vector<Token> &toks
             if (t.cp == 'p' || t.cp == 'm' || t.cp == 'b') popGroup();
             col.rulesBefore = pendingRules;
             col.dashedBefore = pendingDashed;
+            col.before = std::move(pendingMaterial);
+            col.beforeKeepsSpace = pendingKeep;
+            pendingMaterial.reset();
+            pendingKeep = false;
             pendingRules = 0;
             pendingDashed = false;
             arr.columns.push_back(col);
@@ -124,7 +130,24 @@ bool parseColumnSpec(Parser &p, const Token &cmd, const std::vector<Token> &toks
             pendingDashed = true;
             continue;
         }
-        if (t.isChar('@') || t.isChar('!') || t.isChar('>') || t.isChar('<')) {
+        if (t.isChar('@') || t.isChar('!')) {
+            auto material = popGroup();
+            std::shared_ptr<MathListNode> list(p.parseTokensAsList(material).release());
+            if (pendingMaterial) {
+                // Two consecutive @{}: concatenate.
+                auto merged = std::make_shared<MathListNode>();
+                merged->transparent = false;
+                // Keep both by wrapping (nodes are immutable here).
+                auto a = std::const_pointer_cast<MathListNode>(pendingMaterial);
+                for (auto &it : a->items) merged->items.push_back(std::move(it));
+                for (auto &it : list->items) merged->items.push_back(std::move(it));
+                list = merged;
+            }
+            pendingMaterial = list;
+            pendingKeep = t.isChar('!');
+            continue;
+        }
+        if (t.isChar('>') || t.isChar('<')) {
             popGroup();
             continue;
         }
@@ -149,6 +172,8 @@ bool parseColumnSpec(Parser &p, const Token &cmd, const std::vector<Token> &toks
         p.diag(Diagnostic::Severity::Error, "Illegal character '" + t.text() + "' in column specification", t.span);
     }
     arr.rulesAfterLast = pendingRules;
+    arr.afterLast = std::move(pendingMaterial);
+    arr.afterLastKeepsSpace = pendingKeep;
     return true;
 }
 
