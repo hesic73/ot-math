@@ -19,62 +19,88 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
 - [x] SVG writer (FreeType outlines) and `otmath-render` CLI (single formula, corpus mode,
       parse-tree dump)
 - [x] Tests: layout basics, corpus smoke (incl. adversarial), fuzz, golden metrics vs
-      LuaLaTeX (583/761 within 0.05 em; floor 580). ASan/UBSan clean.
+      LuaLaTeX (583/761 at the end of phase 1). ASan/UBSan clean.
+
+## Done (phase 2)
+
+- [x] x-arrow check: `\xrightarrow{f}` etc. match LuaLaTeX metrics within 0.03em (the arrow is
+      `max(natural arrow, label + 14mu)` exactly like amsmath; for short labels LaTeX's arrow is
+      the plain one). SVG now uses `xlink:href` for QSvgRenderer compatibility.
+- [x] `otmath_qt` adapter (optional, `-DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.0/gcc_64`): cached
+      QPainterPaths from FreeType outlines, any scale/colour; `tests/qt` draws the whole corpus
+      offscreen and matches the SVG pixel-for-pixel. Decision documented (docs/decisions.md 4a).
+- [x] `OutlineCache` public API; `DisplayItem::inheritsColor` (colour-independent layout)
+- [x] `Engine` (include/otmath/engine.h): thread-safe, LRU cache of `shared_ptr<const Formula>`;
+      TSan-clean test
+- [x] Fonts bundled in `fonts/` (LM Math + LM Roman 10/7/5, sans, mono, GUST license, README)
+- [x] docs/integration.md rewritten: API shape, caching, labels, tags, threads, fonts/licence,
+      CJK fallback via fontconfig
+- [x] Size commands `\tiny..\Huge` (switch form; scale everything incl. em units)
+- [x] `@{...}` / `!{...}` array column material
+- [x] Placeholder boxes for missing arguments (`TypesetOptions::placeholderColor`)
+- [x] `\ref`/`\eqref` via `TypesetOptions::resolveLabel`; `Formula::labels` reports labels + tags
+- [x] Layout tuning with `tools/oracle/showbox.py` (LuaTeX `\showbox` ground truth):
+      LuaTeX italic-correction rule, script packing width, text font for `\mathrm`/operators,
+      array rules take no width, cfrac kern, `\colon`, smallmatrix/subarray interline glue,
+      sideset, accents keep italic correction, prescripts, `\strut`, `\dotsc`.
+      **Oracle agreement: 583 -> 647 / 761 within 0.05 em** (golden floor 640).
 
 ## Next (highest value first)
 
+### Phase-2 items not finished
+- [ ] **mhchem `\ce`/`\pu`** — not started (still an error node). Plan: token-level translator
+      (port MathJax's mhchem state machine, common subset: formulas with digit subscripts,
+      charges `^{2+}`/`^-`, arrows `->`, `<=>`, `<->`, `->[above][below]`, states `(aq)`,
+      `v`/`^` precipitate/gas, stoichiometric coefficients) producing TeX for our parser.
+- [ ] **x-arrow paddings per arrow type** (partial): mathtools/amsmath use different paddings and
+      natural widths per arrow; ours is narrower for `\xmapsto` (-0.52em), `\xtwoheadrightarrow`
+      (-1.0), `\xLeftrightarrow` (-0.5), `\xleftrightarrow` (-0.2), `\xhook*` (-0.11). Measure
+      each with `showbox.py '\xmapsto{}'` and `'\xmapsto{\text{long label}}'` (natural width and
+      padding), then put a per-arrow table in `Layouter::extArrow`.
+- [ ] Remaining oracle mismatch classes (run `compare.py`): `\cancel` heights (cancel.sty box),
+      `dcases` row spacing (-0.08em; LuaTeX shows \lineskip 4pt between tall rows), `\bm`/
+      `\boldsymbol` widths, `\mathit` words, `\mathbbm` (bbm font in LaTeX, not comparable),
+      `\Coloneqq` (mathtools builds it from colons), `\idotsint`, `\varinjlim` depth.
+      Known oracle artifacts (do not chase): `align*`/`gather*`/`equation*`/`multline*`
+      (oracle measures differently), bare `a\over b` (oracle's \displaystyle goes in the
+      numerator), `\pmod`/`\pod` (oracle not in display mode), `\mathbf{\Omega}` (missing glyph in
+      the LaTeX run), unsupported commands listed below.
+
 ### Integration
-- [ ] Wire into open-typora behind `MathRenderer` (see docs/integration.md); keep MicroTeX
-      selectable until parity is confirmed
-- [ ] Bundle the fonts in `fonts/` (latinmodern-math.otf + LM Roman 10/7/5 regular/bold/
-      italic, sans, mono; GUST license file) and prefer them over TeX Live's
-- [ ] Decide how Qt loads `.ttc` fallback faces (QRawFont has no face index)
-- [ ] `LabelResolver`: wire `\ref`/`\eqref` to the document, and optional automatic
-      equation numbering (MathJax `tags: 'ams'`)
-- [ ] Hook the parse diagnostics into the editor (spans are byte offsets into the source)
+- [ ] Wire into open-typora (coordinator does this; see docs/integration.md)
+- [ ] Automatic equation numbering (only explicit `\tag` today)
+- [ ] Hook parse diagnostics into the editor (spans are byte offsets into the source)
 
 ### Coverage gaps (MathJax TeX input)
-- [ ] mhchem: `\ce`, `\pu` (currently an error node). Port MathJax's mhchem state machine
-      to a token-level translator producing TeX that our parser handles
-- [ ] Size commands `\tiny … \Huge` in math (parsed, ignored with a warning)
-- [ ] `@{...}`/`!{...}` column material in `array` (currently dropped) and `p{}` widths
 - [ ] mathtools: `\cramped`, `\splitfrac`/`\splitdfrac`, `\adjustlimits`, `multlined`,
-      `\mathmakebox`, `cases*` (text second column), `\shortintertext`, `\vcentcolon`-built
-      colon relations (`\Coloneqq` is a single glyph now; mathtools builds it from colons)
+      `\mathmakebox`, `cases*` (text second column), `\shortintertext`
 - [ ] amscd `CD` environment
-- [ ] `\raisebox`, `\raise`/`\lower`, `\moveleft`, `\vcenter`
-- [ ] `\bbox`, `\enclose` (MathJax extensions), `\ketbra`
-- [ ] `\uproot`/`\leftroot` inside `\sqrt[...]`
-- [ ] `\overbracket`/`\underbracket` optional thickness/height arguments
-- [ ] `\label` + `\tag` on `gather`/`multline` rows; `\notag` handling with auto numbering
-- [ ] `\idotsint` spacing, `\dotsi`
-- [ ] `\boldsymbol` for non-alphanumeric symbols (fake bold or a bold math font)
-- [ ] `\mathcal` vs `\mathscr` distinction (needs a font with both, e.g. STIX Two `ss01`)
+- [ ] `\raisebox`, `\raise`/`\lower`, `\vcenter`; `\bbox`, `\enclose`, `\ketbra`
+- [ ] `\uproot`/`\leftroot`; `\overbracket` optional arguments
+- [ ] `\boldsymbol` for non-alphanumerics; `\mathcal` vs `\mathscr`
+- [ ] Size commands inside `\text{...}` (math-mode sizes work)
 
-### Layout quality (use `compare.py` + `make-report.py` to find the next item)
-- [ ] Integrals: ~0.09 em wider than LuaLaTeX after `\int` without scripts; check LuaTeX's
-      treatment of the italic correction for large operators
-- [ ] `\sideset` with limits (amsmath puts the side scripts on a `\displaystyle` operator)
-- [ ] `smallmatrix` spacing (row baselines 9pt, column sep), `subarray`
-- [ ] `\cancelto` geometry vs cancel.sty
-- [ ] `gather` row placement, `multline` (needs a line width; currently max row width)
-- [ ] Math kerning: verify the two-height rule against LuaTeX on fonts with rich kern tables
-      (STIX Two, NewCM)
-- [ ] `flac` (flattened accents over tall bases, FlattenedAccentBaseHeight)
+### Layout quality
+- [ ] `flac` (flattened accents over tall bases)
 - [ ] Inter-atom spacing across `\middle`
-- [ ] Interline spacing between rows using MathLeading for display environments
-- [ ] Line breaking of long inline formulas (TeX breaks after Rel/Bin at top level) —
-      only if open-typora needs it
+- [ ] `multline`/`gather` with a real line width (needs a width option)
+- [ ] Line breaking of long inline formulas (only if open-typora needs it)
 
 ### Testing / tooling
-- [ ] Per-feature golden thresholds (not only a global floor) so regressions in one area
-      are visible
-- [ ] Visual diff: rasterize ours vs LuaLaTeX and compute an image distance (resvg-js is
-      available in tools/oracle)
-- [ ] Golden test against a second font (STIX Two Math, NewCMMath are in TeX Live) to
-      catch LM-specific tuning
-- [ ] Coverage-guided fuzzing (libFuzzer target around `typeset`)
-- [ ] Benchmark (formulas/second, allocation count)
+- [ ] Per-feature golden thresholds; image-distance visual diff (resvg-js available)
+- [ ] Golden run against a second font (STIX Two Math / NewCMMath from TeX Live)
+- [ ] libFuzzer target; benchmark
+
+## Notes for the next agent
+- Always run tools under `systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 timeout 300`;
+  builds with `-j8`; never feed `adversarial.txt`/`errors.txt` to the oracles.
+- `tools/oracle/showbox.py 'formula' ...` prints LuaTeX's box list — the fastest way to see
+  what TeX does (kerns, glue, fonts). `compare.py out/ours tools/oracle/out/lualatex` lists
+  mismatches (render ours first with `otmath-render --corpus tests/corpus --out out/ours`).
+  The oracle output dirs are not committed; the metrics are in `tests/golden/`.
+- When layout improves, raise `kFloor` in `tests/unit/test_layout.cpp`.
+- Beware: in this environment a literal `\\;` typed in a shell command can be rewritten to `\;`;
+  edit C++ string literals with the Edit tool or Python files, not inline shell.
 
 ## Out of scope
 - Text-mode document typesetting beyond `\text{...}`
