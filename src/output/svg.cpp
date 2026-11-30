@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <sstream>
 
 namespace otmath {
@@ -65,11 +66,12 @@ std::string pathData(const GlyphOutline &o)
 }
 
 void emitList(std::ostringstream &os, const OutlineCache &outlines, std::map<std::pair<size_t, uint32_t>, std::string> &defs,
-              const DisplayList &dl, double ox, double oy, double px)
+              const DisplayList &dl, double ox, double oy, double px, const std::optional<Color> &errorColor)
 {
     for (const DisplayItem &it : dl.items) {
-        const std::string col = colorStr(it.color);
-        const std::string op = it.color.a == 255 ? "" : " fill-opacity=\"" + fmt(it.color.a / 255.0) + "\"";
+        const Color paint = (it.usesErrorColor && errorColor) ? *errorColor : it.color;
+        const std::string col = colorStr(paint);
+        const std::string op = paint.a == 255 ? "" : " fill-opacity=\"" + fmt(paint.a / 255.0) + "\"";
         switch (it.type) {
         case DisplayItem::Type::Glyph: {
             auto key = std::make_pair(static_cast<size_t>(it.font), it.glyph);
@@ -127,9 +129,10 @@ std::string toSvg(const FontSet &fonts, const Formula &f, const SvgOptions &o)
     OutlineCache outlines(fonts);
     std::map<std::pair<size_t, uint32_t>, std::string> defs;
     const double ox = pad, oy = pad + height;
-    emitList(body, outlines, defs, dl, ox, oy, px);
+    emitList(body, outlines, defs, dl, ox, oy, px, o.errorColor);
     if (o.drawTags)
-        for (const PlacedTag &t : f.tags) emitList(body, outlines, defs, t.box, ox + tagX, oy + t.baseline, px);
+        for (const PlacedTag &t : f.tags)
+            emitList(body, outlines, defs, t.box, ox + tagX, oy + t.baseline, px, o.errorColor);
     if (o.debugBoxes) {
         body << "<rect x=\"" << fmt(ox * px) << "\" y=\"" << fmt((oy - dl.height) * px) << "\" width=\""
              << fmt(dl.width * px) << "\" height=\"" << fmt((dl.height + dl.depth) * px)

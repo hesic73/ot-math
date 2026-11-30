@@ -33,6 +33,13 @@ struct DisplayItem {
     /// color), i.e. not set by \color & co. Renderers may substitute their
     /// own current color for these items, so one layout serves any color.
     bool inheritsColor = false;
+    /// True for error nodes (unknown commands, resource-limit messages).
+    /// `color` is the typeset-time error colour (default red) so a renderer
+    /// that ignores the flag stays correct. Qt and the SVG writer can
+    /// substitute a paint-time error colour without laying the formula out
+    /// again. Not the same as inheritsColor: errors do not follow the
+    /// formula's text colour.
+    bool usesErrorColor = false;
 };
 
 struct DisplayList {

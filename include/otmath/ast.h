@@ -295,6 +295,10 @@ struct ExtArrowNode : Node {
 /// Column specification of an array-like environment.
 struct ColumnSpec {
     enum class Align : uint8_t { Left, Center, Right };
+    ColumnSpec() = default;
+    /// Positional `ColumnSpec{Align::Right}` would leave `before` out and
+    /// trip -Wmissing-field-initializers (the field is a shared_ptr).
+    explicit ColumnSpec(Align a) : align(a) {}
     Align align = Align::Center;
     int rulesBefore = 0;  ///< number of '|' before this column (only first column uses it fully)
     bool dashedBefore = false;
@@ -348,6 +352,9 @@ struct ArrayNode : Node {
     /// Rows without struts, stacked TeX-style with \baselineskip /
     /// \lineskip / \lineskiplimit (em): smallmatrix, subarray.
     bool compactRows = false;
+    /// Same interline glue as compactRows, but the \arraystretch strut is
+    /// kept. array.sty zeros all three skips; amsmath \openup\jot does not.
+    bool lineGlue = false;
     double baselineSkip = 0, lineSkip = 0, lineSkipLimit = 0;
     /// Thin space on both sides (amsmath smallmatrix: \null\,\vcenter{..}\,).
     bool thinPadding = false;

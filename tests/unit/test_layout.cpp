@@ -161,6 +161,75 @@ TEST(layout_mhchem)
     CHECK(pu2.list.width > 3.0);
 }
 
+// mhchem v4 / MathJax 3 place a charge after a subscript as its own
+// superscript atom (staggered-flat), not on the subscript's base. Confirmed
+// against mhchem.sty's coreFive (layout=staggered-flat) and mhchemParser's
+// texify (dType is not 'kv' for SO4^2-): the '2−' starts to the right of
+// the '4'. The same-base form is ~0.45em narrower and is what
+// \mhchemoptions{layout=stacked} emits, which neither oracle loads.
+TEST(layout_mhchem_charge_not_stacked)
+{
+    if (!fonts()) return;
+    struct Case {
+        const char *tex;
+        double w, h, d;
+    };
+    const Case cases[] = {
+        {"\\ce{SO4^2-}", 2.787, 0.898, 0.247},
+        {"\\ce{NH4+}", 2.555, 0.841, 0.247},
+        {"\\ce{Fe(CN)6^3-}", 4.717, 0.898, 0.261},
+        {"\\ce{PO4^3-}", 2.912, 0.898, 0.247},
+    };
+    for (const Case &c : cases) {
+        Formula f = ts(c.tex);
+        const bool ok = !f.hasErrors() && std::abs(f.list.width - c.w) <= 0.02 &&
+                        std::abs(f.list.height - c.h) <= 0.05 && std::abs(f.list.depth - c.d) <= 0.02;
+        if (!ok)
+            std::cerr << "  charge " << c.tex << " got " << f.list.width << " x " << f.list.height << "+"
+                      << f.list.depth << " want " << c.w << " x " << c.h << "+" << c.d << "\n";
+        CHECK(ok);
+    }
+    Formula ce = ts("\\ce{SO4^2-}");
+    Formula staggered = ts("{\\mathrm{SO}{\\vphantom{A}}_{\\smash[t]{4}}{\\vphantom{A}}^{2-}}");
+    Formula stacked = ts("{\\mathrm{SO}{\\vphantom{A}}_{\\smash[t]{4}}^{2-}}");
+    CHECK(std::abs(ce.list.width - staggered.list.width) <= 0.01);
+    CHECK(ce.list.width > stacked.list.width + 0.3);
+}
+
+// Row separation is TeX's interline glue. array.sty zeros \baselineskip and
+// \lineskip, so a pmatrix of text-style fractions abuts and matches
+// LuaLaTeX. amsmath \openup\jot makes a tall aligned/gathered row take
+// \lineskip (4pt) rather than a flat 3pt \jot.
+TEST(layout_array_row_glue)
+{
+    if (!fonts()) return;
+    struct Case {
+        const char *tex;
+        double w, h, d;
+    };
+    const Case cases[] = {
+        {"\\begin{pmatrix}1&\\frac12&\\cdots\\\\\\frac12&\\frac13&\\cdots\\end{pmatrix}", 5.525, 1.469, 0.969},
+        {"\\begin{pmatrix}\\frac12\\\\\\frac13\\\\\\frac14\\end{pmatrix}", 2.388, 2.078, 1.578},
+        {"\\begin{bmatrix}\\frac{1}{2}&\\frac{\\sqrt{3}}{2}\\\\-\\frac{\\sqrt{3}}{2}&\\frac{1}{2}\\end{bmatrix}", 5.555,
+         1.75, 1.25},
+        {"\\begin{aligned}a&=b\\\\\\frac12&=\\frac13\\end{aligned}", 2.814, 2.075, 1.576},
+        {"\\begin{gathered}\\frac12\\\\\\frac13\\end{gathered}", 0.740, 2.49, 1.99},
+        {"\\begin{aligned}a&=b\\\\c&=d\\end{aligned}", 2.383, 1.6, 1.1},
+        {"\\begin{gathered}a\\\\b\\\\c\\end{gathered}", 0.529, 2.35, 1.85},
+        {"\\begin{dcases}1&x>0\\\\0&x=0\\end{dcases}", 4.928, 1.75, 1.25},
+        {"\\begin{dcases}\\frac{1}{x}&x\\neq 0\\\\0&x=0\\end{dcases}", 5.24, 2.07, 1.57},
+    };
+    for (const Case &c : cases) {
+        Formula f = ts(c.tex);
+        const bool ok = !f.hasErrors() && std::abs(f.list.width - c.w) <= 0.05 &&
+                        std::abs(f.list.height - c.h) <= 0.05 && std::abs(f.list.depth - c.d) <= 0.05;
+        if (!ok)
+            std::cerr << "  rows " << c.tex << " got " << f.list.width << " x " << f.list.height << "+"
+                      << f.list.depth << " want " << c.w << " x " << c.h << "+" << c.d << "\n";
+        CHECK(ok);
+    }
+}
+
 TEST(layout_delimiters_grow)
 {
     if (!fonts()) return;
@@ -191,10 +260,43 @@ TEST(layout_errors_render_red)
     if (!fonts()) return;
     Formula f = ts("a\\undefinedmacro b");
     CHECK(f.hasErrors());
-    bool red = false;
-    for (const auto &it : f.list.items)
-        if (it.color.r > 150 && it.color.g < 50) red = true;
+    bool red = false, flagged = false, plain = false;
+    for (const auto &it : f.list.items) {
+        if (it.usesErrorColor) {
+            flagged = true;
+            // Baked colour stays the default red so a renderer that ignores
+            // the flag does not change. inheritsColor stays false: errors
+            // do not follow the formula text colour.
+            if (it.color.r > 150 && it.color.g < 50 && !it.inheritsColor) red = true;
+        } else if (it.inheritsColor) {
+            plain = true;
+        }
+    }
     CHECK(red);
+    CHECK(flagged);
+    CHECK(plain);
+    // Paint-time override: the SVG writer recolours flagged items only.
+    SvgOptions so;
+    so.errorColor = Color{0, 0, 255, 255};
+    const std::string svg = toSvg(*fonts(), f, so);
+    CHECK(svg.find("#0000ff") != std::string::npos);
+    CHECK(svg.find("#cc0000") == std::string::npos);
+    // The display list itself is unchanged (no re-typeset).
+    bool stillRed = false;
+    for (const auto &it : f.list.items)
+        if (it.usesErrorColor && it.color.r > 150 && it.color.g < 50) stillRed = true;
+    CHECK(stillRed);
+    // Default SVG keeps the baked red.
+    const std::string def = toSvg(*fonts(), f, {});
+    CHECK(def.find("#cc0000") != std::string::npos);
+    // A limit message is flagged the same way.
+    TypesetOptions lim;
+    lim.limits.maxExpansions = 8;
+    Formula boom = typeset(*fonts(), "\\def\\a{\\a}\\a", lim);
+    bool limitFlag = false;
+    for (const auto &it : boom.list.items)
+        if (it.usesErrorColor) limitFlag = true;
+    CHECK(limitFlag);
 }
 
 TEST(layout_colors)
@@ -288,7 +390,7 @@ TEST(layout_golden_lualatex)
         if (dw <= tol && dh <= tol && dd <= tol) ++within;
     }
     std::cerr << "  golden (lualatex): " << within << "/" << total << " within " << tol << "em\n";
-    constexpr int kFloor = 672;
+    constexpr int kFloor = 680;
     CHECK(within >= kFloor);
 }
 

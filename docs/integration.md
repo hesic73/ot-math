@@ -56,6 +56,13 @@ A `Formula` is laid out in em and contains no pixel or colour decisions:
   theme switch needs no re-layout either. (`TypesetOptions::color` only
   matters for consumers that use `DisplayItem::color` directly, like the SVG
   writer.)
+* **Error colour:** unknown commands and resource-limit messages set
+  `DisplayItem::usesErrorColor`. The item's `color` stays the typeset-time
+  error colour (default red, `TypesetOptions::errorColor`) so a renderer
+  that ignores the flag is unchanged. `Renderer::draw` / `drawFormula` take
+  an optional `errorColor` (an invalid `QColor`, the default, keeps the
+  stored colour). `SvgOptions::errorColor` does the same for SVG. Neither
+  path re-typesets. Errors do not follow the formula text colour.
 
 ### Handles and caching
 

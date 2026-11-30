@@ -52,8 +52,12 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
       subscripts, charges, isotopes, `->`/`<-`/`<=>`/`<->`/`<=>>` with labels,
       states, bonds, stoichiometric coefficients, `\pu` numbers and units).
       Reaction arrows are 2em, matching mhchem.sty. Corpus `\ce` formulas are
-      within 0.05em of LuaLaTeX. With the dcases, `\idotsint` and `\Eqqcolon`
-      fixes, oracle agreement is 677 / 761; golden floor 672.
+      within 0.05em of LuaLaTeX. Charges after a subscript (`\ce{SO4^2-}`)
+      follow mhchem v4 / MathJax staggered-flat: the charge is a superscript
+      on its own `\vphantom{A}`, to the right of the subscript, not stacked
+      on the same base (`layout=stacked` is ~0.45em narrower and neither
+      oracle uses it). With the dcases, `\idotsint` and `\Eqqcolon`
+      fixes, oracle agreement was 677 / 761; golden floor 672.
 - [x] **x-arrow paddings per arrow type**: per-command `\ext@arrow` pads and
       `\arrowfill@` minimum widths in `Layouter::extArrow` (measured with `showbox.py`).
       `\xmapsto` draws a bar in the U+0037 mapstochar slot instead of the digit unicode-math
@@ -91,6 +95,19 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
 - [ ] Size commands inside `\text{...}` (math-mode sizes work)
 
 ### Layout quality
+- [x] Array/matrix row clearance uses TeX interline glue
+      (`\baselineskip` / `\lineskip` / `\lineskiplimit`) plus the
+      `\arraystretch` strut. `array.sty` zeros the three skips, so a
+      pmatrix of text-style fractions abuts and matches LuaLaTeX.
+      amsmath alignments use `\openup\jot` (short rows 3pt, tall rows
+      `\lineskip` 4pt). `dcases` uses that openup, not a flat 0.16em gap.
+      Agreement 683 / 766; golden floor 680.
+- [x] Error nodes (`usesErrorColor`) can be recoloured at paint time
+      (Qt `draw`/`drawFormula` argument, `SvgOptions::errorColor`) without
+      re-typesetting. Default stays red. Not the formula text colour.
+- [x] `-Wmissing-field-initializers` on `ColumnSpec::before`: a constructor
+      instead of a partial brace initialiser. `-Wall -Wextra` release build
+      is clean.
 - [ ] `flac` (flattened accents over tall bases)
 - [ ] Inter-atom spacing across `\middle`
 - [ ] `multline`/`gather` with a real line width (needs a width option)

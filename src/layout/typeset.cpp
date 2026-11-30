@@ -13,7 +13,6 @@ using layout::BoxPtr;
 struct Flattener {
     DisplayList &out;
     size_t maxItems;
-    Color errorColor;
 
     void emit(DisplayItem item)
     {
@@ -21,10 +20,13 @@ struct Flattener {
         out.items.push_back(item);
     }
 
-    void walk(const Box &b, double x, double y, Color color, bool inherit)
+    void walk(const Box &b, double x, double y, Color color, bool inherit, bool error)
     {
         if (b.color && b.color->a != 0) {
             color = *b.color;
+            // An explicit \color (or a placeholder) replaces an error colour
+            // wrapped around it, and an error colour replaces a default one.
+            error = b.usesErrorColor;
             inherit = false;
         }
         switch (b.kind) {
@@ -38,6 +40,7 @@ struct Flattener {
             it.size = static_cast<float>(b.size);
             it.color = color;
             it.inheritsColor = inherit;
+            it.usesErrorColor = error;
             emit(it);
             break;
         }
@@ -51,6 +54,7 @@ struct Flattener {
             it.h = static_cast<float>(b.height + b.depth);
             it.color = color;
             it.inheritsColor = inherit;
+            it.usesErrorColor = error;
             emit(it);
             break;
         }
@@ -65,6 +69,7 @@ struct Flattener {
             it.dashed = b.dashed;
             it.color = color;
             it.inheritsColor = inherit;
+            it.usesErrorColor = error;
             emit(it);
             break;
         }
@@ -78,12 +83,13 @@ struct Flattener {
             it.thickness = static_cast<float>(b.thickness);
             it.color = color;
             it.inheritsColor = inherit;
+            it.usesErrorColor = error;
             emit(it);
             break;
         }
         case Box::Kind::Container: break;
         }
-        for (const auto &c : b.children) walk(*c.box, x + c.x, y + c.y, color, inherit);
+        for (const auto &c : b.children) walk(*c.box, x + c.x, y + c.y, color, inherit, error);
     }
 };
 
@@ -93,8 +99,8 @@ DisplayList flatten(const Box &b, const TypesetOptions &opt)
     dl.width = b.width;
     dl.height = b.height;
     dl.depth = b.depth;
-    Flattener f{dl, opt.maxItems, opt.errorColor};
-    f.walk(b, 0, 0, opt.color, true);
+    Flattener f{dl, opt.maxItems};
+    f.walk(b, 0, 0, opt.color, true, false);
     return dl;
 }
 
@@ -103,7 +109,7 @@ DisplayList errorList(FontSet::Impl &fonts, const std::string &message, const Ty
     TypesetOptions o = opt;
     o.maxItems = 100000;
     layout::Layouter l(fonts, o);
-    BoxPtr b = l.textRun(message, TextStyle{}, 1.0, opt.errorColor);
+    BoxPtr b = l.textRun(message, TextStyle{}, 1.0, opt.errorColor, true);
     return flatten(*b, o);
 }
 

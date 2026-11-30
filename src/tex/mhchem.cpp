@@ -460,6 +460,12 @@ private:
                 continue;
             }
             // Charge glued on: e-, OH-, Fe2+, A+B (the + is a charge, B follows).
+            // A charge after a subscript is its own superscript atom
+            // ({\vphantom{A}}_{4}{\vphantom{A}}^{2-}), not a script on the
+            // subscript's base. That is mhchem v4's staggered-flat layout and
+            // what MathJax's mhchem texify emits when dType is not 'kv'.
+            // layout=stacked (one base, 2− directly above 4) is an option
+            // neither oracle uses by default; it is ~0.45em narrower.
             if ((in_.peek() == '+' || in_.peek() == '-') && !bondNext()) {
                 const char32_t c = in_.get();
                 out_ += supOf(c == '+' ? "+" : "-");

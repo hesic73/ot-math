@@ -70,7 +70,8 @@ QRectF Renderer::boxRect(const DisplayList &list, const QPointF &origin, qreal p
     return QRectF(origin.x(), origin.y() - list.height * px, list.width * px, (list.height + list.depth) * px);
 }
 
-void Renderer::draw(QPainter &p, const DisplayList &list, const QPointF &origin, qreal px, const QColor &color) const
+void Renderer::draw(QPainter &p, const DisplayList &list, const QPointF &origin, qreal px, const QColor &color,
+                    const QColor &errorColor) const
 {
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -80,6 +81,9 @@ void Renderer::draw(QPainter &p, const DisplayList &list, const QPointF &origin,
     p.setWorldTransform(em);
     p.setPen(Qt::NoPen);
     auto colorOf = [&](const DisplayItem &it) {
+        // A valid paint-time error colour wins. Invalid means "use the
+        // colour stored at typeset time" (default red).
+        if (it.usesErrorColor && errorColor.isValid()) return errorColor;
         if (it.inheritsColor) return color;
         return QColor(it.color.r, it.color.g, it.color.b, it.color.a);
     };
@@ -118,12 +122,12 @@ void Renderer::draw(QPainter &p, const DisplayList &list, const QPointF &origin,
 }
 
 void Renderer::drawFormula(QPainter &p, const Formula &f, const QPointF &origin, qreal px, const QColor &color,
-                           qreal tagRight) const
+                           qreal tagRight, const QColor &errorColor) const
 {
-    draw(p, f.list, origin, px, color);
+    draw(p, f.list, origin, px, color, errorColor);
     for (const PlacedTag &t : f.tags) {
         const qreal x = tagRight >= 0 ? tagRight - t.box.width * px : origin.x() + (f.list.width + 1.0) * px;
-        draw(p, t.box, QPointF(x, origin.y() + t.baseline * px), px, color);
+        draw(p, t.box, QPointF(x, origin.y() + t.baseline * px), px, color, errorColor);
     }
 }
 

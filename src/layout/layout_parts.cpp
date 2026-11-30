@@ -755,17 +755,19 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
     };
     for (size_t i = 0; i < nrows; ++i) {
         addHRules(n.rows[i].linesAbove, n.rows[i].dashedAbove);
-        if (n.compactRows && i > 0) {
-            // TeX interline glue between the previous row (depth already
-            // added) and this one.
-            const double glue = n.baselineSkip - rowD[i - 1] - rowH[i];
-            y += glue >= n.lineSkipLimit ? glue : n.lineSkip;
-        }
         y += rowH[i];
         rowY[i] = y;
         y += rowD[i];
         if (i + 1 < nrows) {
-            y += n.rowGap;
+            if (n.compactRows || n.lineGlue) {
+                // TeXbook p. 78: the natural baselineskip glue is used when
+                // it is at least \lineskiplimit; otherwise \lineskip. Strict
+                // <, so a gap that lands exactly on the limit is kept.
+                const double glue = n.baselineSkip - rowD[i] - rowH[i + 1];
+                y += glue < n.lineSkipLimit ? n.lineSkip : glue;
+            } else {
+                y += n.rowGap;
+            }
             if (n.rows[i].gap) y += toEm(*n.rows[i].gap, cellStyle);
         }
     }
@@ -834,7 +836,8 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
 // ---------------------------------------------------------------------------
 // Text
 
-BoxPtr Layouter::textRun(const std::string &utf8, const TextStyle &ts, double size, std::optional<Color> color)
+BoxPtr Layouter::textRun(const std::string &utf8, const TextStyle &ts, double size, std::optional<Color> color,
+                         bool errorColor)
 {
     std::u32string text = utf8::toU32(utf8);
     std::vector<BoxPtr> boxes;
@@ -875,7 +878,7 @@ BoxPtr Layouter::textRun(const std::string &utf8, const TextStyle &ts, double si
         i = j;
     }
     auto out = hbox(boxes);
-    if (color) return withColor(out, *color);
+    if (color) return errorColor ? withErrorColor(out, *color) : withColor(out, *color);
     return out;
 }
 
@@ -989,7 +992,7 @@ BoxPtr Layouter::error(const ErrorNode &n, Style style)
         return hbox({makeKern(0.05 * s), frame, makeKern(0.05 * s)});
     }
     TextStyle ts;
-    return textRun(n.source, ts, scale(style), opt_.errorColor);
+    return textRun(n.source, ts, scale(style), opt_.errorColor, true);
 }
 
 BoxPtr Layouter::negation(const NotNode &n, Style style)

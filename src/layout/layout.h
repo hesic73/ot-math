@@ -71,7 +71,9 @@ public:
     BoxPtr extArrow(const ExtArrowNode &n, Style style);
     BoxPtr array(const ArrayNode &n, Style style);
     BoxPtr text(const TextNode &n, Style style);
-    BoxPtr textRun(const std::string &utf8, const TextStyle &ts, double size, std::optional<Color> color);
+    /// `errorColor` marks the run so renderers can recolour it at paint time.
+    BoxPtr textRun(const std::string &utf8, const TextStyle &ts, double size, std::optional<Color> color,
+                   bool errorColor = false);
     BoxPtr boxed(const BoxedNode &n, Style style);
     BoxPtr cancel(const CancelNode &n, Style style);
     BoxPtr error(const ErrorNode &n, Style style);

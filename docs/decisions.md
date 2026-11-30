@@ -102,6 +102,12 @@ reading of Appendix G, we followed LuaTeX:
     subscript construction mhchem uses (`\vphantom{A}_{\smash[t]{…}}`).
     Reaction arrows are `\mharrow`, a 2em `\ext@arrow`, because mhchem.sty
     stretches `\arrowfill@` to 2em rather than using `\longrightarrow`.
+    A charge after a subscript (`\ce{SO4^2-}`) is a second superscript atom
+    (`{\vphantom{A}}_{\smash[t]{4}}{\vphantom{A}}^{2-}`), not a script on the
+    same base. That is mhchem v4's default `layout=staggered-flat` and
+    MathJax mhchem's texify output when `dType` is not `kv`. The `2−` sits
+    to the right of the `4`. `layout=stacked` (the charge directly above the
+    subscript) is about 0.45em narrower and is not what either oracle loads.
 
 22b. **x-arrows** follow amsmath `\ext@arrow`: labels as limits of the arrow.
     The pad is not always 14mu. Each command passes its own left/right mu
@@ -117,6 +123,16 @@ reading of Appendix G, we followed LuaTeX:
 24. **Array struts** are LaTeX's `\strutbox` (8.4pt/3.6pt) × arraystretch;
     `aligned`/`split` pair separation 1 em (amsmath `\minalignsep`), display
     `align` 2 em (LaTeX spreads pairs over the line; we don't know the width).
+24a. **Row separation is TeX interline glue** (TeXbook p. 78): the gap is
+    `\baselineskip - prevdepth - height`, or `\lineskip` when that is
+    strictly below `\lineskiplimit`. `array`/`matrix`/`cases` follow
+    array.sty and set all three skips to 0, so rows abut — a pmatrix of
+    text-style fractions matches LuaLaTeX with no extra 1pt. amsmath
+    `\spread@equation` is `\openup\jot` (15pt / 4pt / 3pt), so a short
+    `aligned` row keeps a 3pt gap and a display fraction takes the 4pt
+    `\lineskip`. `dcases` uses that openup and a normal strut, not
+    `cases`'s `\arraystretch` 1.2. `smallmatrix`/`subarray` stay strut-less
+    with their own skips.
 
 ## Known approximations
 

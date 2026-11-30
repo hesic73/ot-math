@@ -160,6 +160,40 @@ int main(int argc, char **argv)
         EXPECT(red > 30 && green > 30, "colour substitution: red %ld green %ld", red, green);
     }
 
+    // 5. Error colour is chosen at draw time, without re-typesetting.
+    {
+        otmath::Formula f = otmath::typeset(*fonts, "a\\undefinedmacro b");
+        bool flagged = false;
+        for (const auto &it : f.list.items)
+            if (it.usesErrorColor) flagged = true;
+        EXPECT(flagged, "error items are not flagged");
+        const QSize s(int((f.list.width + 0.4) * 48), int((f.list.height + f.list.depth + 0.4) * 48));
+        QImage redImg = drawWithQt(renderer, f, 48, 0.2, s);
+        QImage img(s, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::white);
+        QPainter p(&img);
+        renderer.drawFormula(p, f, QPointF(0.2 * 48, (0.2 + f.list.height) * 48), 48, Qt::black, -1,
+                             QColor(0, 0, 255));
+        p.end();
+        long redPx = 0, bluePx = 0, blackPx = 0;
+        for (int y = 0; y < img.height(); ++y)
+            for (int x = 0; x < img.width(); ++x) {
+                QColor c = img.pixelColor(x, y);
+                if (c.blue() > 180 && c.red() < 40) ++bluePx;
+                if (c.red() > 150 && c.green() < 50 && c.blue() < 50) ++redPx;
+                if (c.red() < 40 && c.green() < 40 && c.blue() < 40 && c.alpha() > 200) ++blackPx;
+            }
+        long redDefault = 0;
+        for (int y = 0; y < redImg.height(); ++y)
+            for (int x = 0; x < redImg.width(); ++x) {
+                QColor c = redImg.pixelColor(x, y);
+                if (c.red() > 150 && c.green() < 50 && c.blue() < 50) ++redDefault;
+            }
+        EXPECT(redDefault > 20, "default error ink %ld", redDefault);
+        EXPECT(bluePx > 20 && redPx == 0, "paint-time error colour: blue %ld red %ld", bluePx, redPx);
+        EXPECT(blackPx > 10, "surrounding text stayed black (%ld)", blackPx);
+    }
+
     std::fprintf(stderr, "qt tests: %d formulas drawn, %d failures\n", drawn, failures);
     return failures == 0 ? 0 : 1;
 }

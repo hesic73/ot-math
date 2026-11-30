@@ -33,3 +33,5 @@
 \begin{bmatrix*}[l] 10 & 2 \\ 3 & 40 \end{bmatrix*}
 @inline \begin{pmatrix} a & b \\ c & d \end{pmatrix}
 @inline \bigl(\begin{smallmatrix} a & b \\ c & d \end{smallmatrix}\bigr)
+\begin{pmatrix}1&\frac12&\cdots\\\frac12&\frac13&\cdots\end{pmatrix}
+\begin{pmatrix}\frac12\\\frac13\\\frac14\end{pmatrix}

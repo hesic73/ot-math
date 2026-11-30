@@ -40,6 +40,10 @@ struct Box {
     /// Overrides the inherited color for this subtree. alpha == 0 means
     /// "inherit" (used for unknown colors).
     std::optional<Color> color;
+    /// The colour above is the error colour (unknown command, limit
+    /// message). Flattening sets DisplayItem::usesErrorColor so a renderer
+    /// can replace it at paint time.
+    bool usesErrorColor = false;
 
     struct Child {
         double x = 0, y = 0;
@@ -78,6 +82,8 @@ std::shared_ptr<Box> hbox(const std::vector<BoxPtr> &items);
 /// Returns a container holding `b` shifted down by `dy` (negative = up).
 std::shared_ptr<Box> shift(BoxPtr b, double dy);
 std::shared_ptr<Box> withColor(BoxPtr b, Color c);
+/// Like withColor, and marks the wrapper as an error colour.
+std::shared_ptr<Box> withErrorColor(BoxPtr b, Color c);
 /// Copy of `b` with different metrics (phantoms, smash, laps).
 std::shared_ptr<Box> resized(BoxPtr b, double width, double height, double depth, double dx = 0);
 

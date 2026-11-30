@@ -97,6 +97,13 @@ std::shared_ptr<Box> withColor(BoxPtr b, Color c)
     return out;
 }
 
+std::shared_ptr<Box> withErrorColor(BoxPtr b, Color c)
+{
+    auto out = withColor(std::move(b), c);
+    out->usesErrorColor = true;
+    return out;
+}
+
 std::shared_ptr<Box> resized(BoxPtr b, double width, double height, double depth, double dx)
 {
     auto out = std::make_shared<Box>();

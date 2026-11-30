@@ -70,6 +70,31 @@ const std::unordered_map<std::string, EnvSpec> &envTable()
     return t;
 }
 
+/// array.sty sets \baselineskip and \lineskip to 0 inside \@array, so rows
+/// abut. The \arraystretch strut is the only vertical padding. A text-style
+/// fraction is taller than the strut and the rows still touch; that is what
+/// LuaLaTeX measures (a 1pt \lineskip would make the matrix ~0.1em too tall).
+void arrayZeroSkip(ArrayNode &arr)
+{
+    arr.lineGlue = true;
+    arr.baselineSkip = 0;
+    arr.lineSkip = 0;
+    arr.lineSkipLimit = 0;
+}
+
+/// amsmath \spread@equation is \openup\jot. In a 10pt document that is
+/// \baselineskip 15pt, \lineskip 4pt, \lineskiplimit 3pt. Short rows keep a
+/// 3pt gap (the baselineskip remainder). Rows taller than that take
+/// \lineskip, so a display fraction is 1pt further from the row above than
+/// a flat \jot would put it.
+void openupJot(ArrayNode &arr)
+{
+    arr.lineGlue = true;
+    arr.baselineSkip = 1.5;
+    arr.lineSkip = 0.4;
+    arr.lineSkipLimit = 0.3;
+}
+
 NodePtr parenTag(Parser &p, const std::string &num, SourceSpan span)
 {
     auto t = p.make<TextNode>(span);
@@ -263,6 +288,7 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         else p.diag(Diagnostic::Severity::Error, "Missing column specification for array", beginTok.span);
         arr->colSep = 1.0;  // 2 * \arraycolsep (5pt)
         arr->outerPadding = true;
+        arrayZeroSkip(*arr);
         break;
     case K::Subarray:
         if (auto raw = p.ex().readArgumentRaw()) parseColumnSpec(p, beginTok, *raw, *arr);
@@ -298,6 +324,7 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
             arr->thinPadding = true;
         } else {
             arr->colSep = 1.0;
+            arrayZeroSkip(*arr);
         }
         break;
     }
@@ -306,10 +333,15 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         arr->pattern = ArrayNode::ColumnPattern::Left;
         arr->colSep = 1.0;  // \quad
         arr->arrayStretch = 1.2;
-        // dcases rows are displaystyle, so they are taller than \baselineskip
-        // and TeX inserts \lineskip. Measured against LuaLaTeX: 0.16em closes
-        // the 0.08em height and depth gap on the corpus formulas.
-        if (name == "dcases" || name == "drcases") arr->rowGap = 0.16;
+        // cases is an array (skips zeroed, strut stretched by 1.2).
+        // dcases/drcases are mathtools \newcases: a plain \strut@ plus
+        // \spread@equation, not arraystretch.
+        if (name == "dcases" || name == "drcases") {
+            arr->arrayStretch = 1.0;
+            openupJot(*arr);
+        } else {
+            arrayZeroSkip(*arr);
+        }
         break;
     case K::Align:
         if (spec->takesPos) {
@@ -325,7 +357,7 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         if (name.starts_with("alignat") || name.starts_with("alignedat")) arr->colSep = 0.0;
         else if (spec->display) arr->colSep = 2.0;
         else arr->colSep = 1.0;
-        arr->rowGap = 0.3;  // \jot
+        openupJot(*arr);
         break;
     case K::Gather:
         if (spec->takesPos) {
@@ -333,17 +365,17 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         }
         arr->pattern = ArrayNode::ColumnPattern::Center;
         arr->colSep = 1.0;
-        arr->rowGap = 0.3;
+        openupJot(*arr);
         break;
     case K::Multline:
         arr->pattern = ArrayNode::ColumnPattern::Center;
-        arr->rowGap = 0.3;
+        openupJot(*arr);
         break;
     case K::Eqnarray:
         arr->columns = {ColumnSpec{ColumnSpec::Align::Right}, ColumnSpec{ColumnSpec::Align::Center},
                         ColumnSpec{ColumnSpec::Align::Left}};
         arr->colSep = 1.0;
-        arr->rowGap = 0.3;
+        openupJot(*arr);
         break;
     case K::Equation: {
         // A plain display: parse the body as a list. \tag/\notag land on the
