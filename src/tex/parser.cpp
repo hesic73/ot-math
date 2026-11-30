@@ -780,9 +780,29 @@ void Parser::parseTextInto(TextNode &node, TextStyle style, std::optional<Color>
             case Cat::Parameter: node.items.push_back(error(x, "You can't use 'macro parameter character #' in text", "#")); continue;
             case Cat::AlignTab: node.items.push_back(error(x, "Misplaced &", "&")); continue;
             default: {
-                std::string s = utf8::encode(x.cp);
-                // TeX ligatures in text: `` '' -- ---
-                appendText(*this, node, style, color, s, x.span);
+                // TeX ligatures of the text fonts: `` '' -- --- ` '
+                char32_t cp = x.cp;
+                if (cp == '-' && ex_.peek().isChar('-')) {
+                    ex_.next();
+                    cp = 0x2013;
+                    if (ex_.peek().isChar('-')) {
+                        ex_.next();
+                        cp = 0x2014;
+                    }
+                } else if (cp == '`') {
+                    cp = 0x2018;
+                    if (ex_.peek().isChar('`')) {
+                        ex_.next();
+                        cp = 0x201C;
+                    }
+                } else if (cp == '\'') {
+                    cp = 0x2019;
+                    if (ex_.peek().isChar('\'')) {
+                        ex_.next();
+                        cp = 0x201D;
+                    }
+                }
+                appendText(*this, node, style, color, utf8::encode(cp), x.span);
                 continue;
             }
             }

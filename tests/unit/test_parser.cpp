@@ -219,7 +219,7 @@ TEST(parser_misc)
     CHECK_EQ(p("\\phantom{x}\\smash[b]{y}"), "[(phantom [ord:x]) (smash [ord:y])]");
     CHECK_EQ(p("\\unicode{x2200}"), "[ord:∀]");
     CHECK_EQ(p("\\dots+\\dots x"), "[inner:⋯ bin:+ inner:… ord:x]");
-    CHECK_EQ(p("\\ket{\\psi}"), "[[(open [ord:|]) ord:ψ (close [close:⟩])]]");
+    CHECK_EQ(p("\\ket{\\psi}"), "[(inner [(open [ord:|]) ord:ψ (close [close:⟩])])]");
     CHECK(ok("\\Braket{\\phi|\\psi}"));
     CHECK(ok("\\Set{x|x>0}"));
     CHECK(ok("\\sideset{_a^b}{_c^d}\\sum"));

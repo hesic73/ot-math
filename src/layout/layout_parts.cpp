@@ -182,10 +182,15 @@ BoxPtr Layouter::fraction(const FractionNode &n, Style style)
                      : c(HB_OT_MATH_CONSTANT_FRACTION_NUMERATOR_SHIFT_UP, style);
         down = display ? c(HB_OT_MATH_CONSTANT_FRACTION_DENOMINATOR_DISPLAY_STYLE_SHIFT_DOWN, style)
                        : c(HB_OT_MATH_CONSTANT_FRACTION_DENOMINATOR_SHIFT_DOWN, style);
-        const double gapNum = display ? c(HB_OT_MATH_CONSTANT_FRACTION_NUM_DISPLAY_STYLE_GAP_MIN, style)
-                                      : c(HB_OT_MATH_CONSTANT_FRACTION_NUMERATOR_GAP_MIN, style);
-        const double gapDen = display ? c(HB_OT_MATH_CONSTANT_FRACTION_DENOM_DISPLAY_STYLE_GAP_MIN, style)
-                                      : c(HB_OT_MATH_CONSTANT_FRACTION_DENOMINATOR_GAP_MIN, style);
+        double gapNum = display ? c(HB_OT_MATH_CONSTANT_FRACTION_NUM_DISPLAY_STYLE_GAP_MIN, style)
+                                : c(HB_OT_MATH_CONSTANT_FRACTION_NUMERATOR_GAP_MIN, style);
+        double gapDen = display ? c(HB_OT_MATH_CONSTANT_FRACTION_DENOM_DISPLAY_STYLE_GAP_MIN, style)
+                                : c(HB_OT_MATH_CONSTANT_FRACTION_DENOMINATOR_GAP_MIN, style);
+        if (n.thickness) {
+            // Explicit bar (\above, \genfrac): TeX rule 15d, clearance 3t in
+            // display style and t otherwise.
+            gapNum = gapDen = display ? 3 * t : t;
+        }
         const double clrNum = (up - num->depth) - (a + t / 2);
         if (clrNum < gapNum) up += gapNum - clrNum;
         const double clrDen = (a - t / 2) - (den->height - down);
@@ -469,11 +474,14 @@ BoxPtr Layouter::leftRight(const LeftRightNode &n, Style style)
 
 BoxPtr Layouter::bigDelim(const BigDelimNode &n, Style style)
 {
-    // Plain TeX \big etc.: delimiters for boxes of 8.5/11.5/14.5/17.5pt,
-    // as total heights following amsmath/MathJax (1.2em for \big).
-    static constexpr double sizes[] = {0, 1.2, 1.623, 2.047, 2.470};
+    // amsmath: \left d \vcenter to X{} \right. with X = {1, 1.5, 2, 2.5} *
+    // \big@size (1.2em at 10pt), sized by rule 19 (delimiterfactor 901,
+    // delimitershortfall 5pt).
+    static constexpr double factors[] = {0, 1.0, 1.5, 2.0, 2.5};
     const int k = std::clamp(n.size, 1, 4);
-    return delimiter(n.delim, sizes[k] * scale(style), style);
+    const double x = 1.2 * factors[k] * scale(style);
+    const double target = std::max(0.901 * x, x - 0.5 * scale(style));
+    return delimiter(n.delim, target, style);
 }
 
 BoxPtr Layouter::extArrow(const ExtArrowNode &n, Style style)

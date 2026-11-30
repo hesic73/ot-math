@@ -888,12 +888,13 @@ Fn buildFunctions()
 
     // ---- braket ----
     auto braket = [](Parser &p, const Token &c, const char *open, const char *close, bool big, size_t splits,
-                     const char *barReplacement) -> NodePtr {
+                     const char *barReplacement, const char *pad = "") -> NodePtr {
         auto raw = p.ex().readArgumentRaw();
         if (!raw) return p.error(c, "Missing argument for \\" + c.name, "\\" + c.name);
         auto parts = splitBars(*raw, splits);
-        std::string pre = big ? std::string("\\left") + open : std::string("\\mathopen{") + open + "}";
-        std::vector<Token> toks = tokenize("{" + pre);
+        std::string pre = (big ? std::string("\\left") + open : std::string("\\mathopen{") + open + "}") + pad;
+        // braket.sty wraps the small forms in \mathinner.
+        std::vector<Token> toks = tokenize((big ? std::string("{") : std::string("\\mathinner{")) + pre);
         for (size_t i = 0; i < parts.size(); ++i) {
             if (i > 0) {
                 auto bar = tokenize(barReplacement);
@@ -901,7 +902,7 @@ Fn buildFunctions()
             }
             toks.insert(toks.end(), parts[i].begin(), parts[i].end());
         }
-        auto post = tokenize(big ? std::string("\\right") + close + "}" : std::string("\\mathclose{") + close + "}}");
+        auto post = tokenize(std::string(pad) + (big ? std::string("\\right") + close + "}" : std::string("\\mathclose{") + close + "}}"));
         toks.insert(toks.end(), post.begin(), post.end());
         for (Token &t : toks)
             if (t.span.begin == 0 && t.span.end == 0) t.span = c.span;
@@ -913,9 +914,9 @@ Fn buildFunctions()
     f["braket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\rangle", false, 0, ""); };
     f["Bra"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\vert", true, 0, ""); };
     f["Ket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\vert", "\\rangle", true, 0, ""); };
-    f["Braket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\rangle", true, 100, "\\;\\middle\\vert\\;"); };
-    f["set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{", "\\}", false, 0, ""); };
-    f["Set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{", "\\}", true, 1, "\\;\\middle\\vert\\;"); };
+    f["Braket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\rangle", true, 100, "\\,\\middle\\vert\\,"); };
+    f["set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{\\,", "\\,\\}", false, 1, "\\mid "); };
+    f["Set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{", "\\}", true, 1, "\\;\\middle\\vert\\;", "\\:"); };
 
     // ---- not yet supported packages: explicit, non-crashing errors ----
     for (const char *n : {"ce", "pu"}) {
