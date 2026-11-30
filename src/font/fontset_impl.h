@@ -28,13 +28,16 @@ struct FontSet::Impl {
     bool fontconfigReady = false;
 
     int textRegular = 0, textBold = 0, textItalic = 0, textBoldItalic = 0, textSans = 0, textMono = 0;
+    /// Optical-size variants for script (7pt) and scriptscript (5pt) text,
+    /// -1 when not available: [level-1][regular, bold, italic].
+    int textOptical[2][3] = {{-1, -1, -1}, {-1, -1, -1}};
 
     const font::OtFont &math() const { return at(0); }
     const font::OtFont &at(size_t i) const;
     size_t count() const;
 
     int addFont(const std::string &path, int index);
-    int textFont(const TextStyle &style) const;
+    int textFont(const TextStyle &style, int scriptLevel = 0) const;
     /// Font index that has a glyph for cp, trying `preferred` first, then
     /// text regular, math, then fontconfig. -1 if nothing has it.
     int fontFor(char32_t cp, int preferred);

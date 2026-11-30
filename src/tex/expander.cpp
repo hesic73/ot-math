@@ -120,7 +120,6 @@ const std::unordered_map<std::string, MacroDef> &builtinMacros()
         def("cr", 0, "\\\\");
         def("underbar", 1, "\\underline{#1}");
         def("idotsint", 0, "\\mathop{\\int\\mkern-3mu\\cdots\\mkern-3mu\\int}\\nolimits");
-        def("dddot", 1, "\\overset{\\ldotp\\ldotp\\ldotp}{#1}");
         def("varliminf", 0, "\\mathop{\\underline{\\mathrm{lim}}}");
         def("varlimsup", 0, "\\mathop{\\overline{\\mathrm{lim}}}");
         def("varinjlim", 0, "\\mathop{\\underrightarrow{\\mathrm{lim}}}");

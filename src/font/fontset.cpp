@@ -2,6 +2,7 @@
 
 #include <fontconfig/fontconfig.h>
 
+#include <algorithm>
 #include <filesystem>
 
 #ifndef OTMATH_DEFAULT_MATH_FONT
@@ -64,8 +65,13 @@ int FontSet::Impl::addFont(const std::string &path, int index)
     return static_cast<int>(entries.size() - 1);
 }
 
-int FontSet::Impl::textFont(const TextStyle &s) const
+int FontSet::Impl::textFont(const TextStyle &s, int level) const
 {
+    if (level > 0 && s.family == TextStyle::Family::Roman && !(s.bold && s.italic)) {
+        const int k = s.bold ? 1 : s.italic ? 2 : 0;
+        const int f = textOptical[std::min(level, 2) - 1][k];
+        if (f >= 0) return f;
+    }
     if (s.family == TextStyle::Family::Mono) return textMono;
     if (s.family == TextStyle::Family::Sans) return textSans;
     if (s.bold && s.italic) return textBoldItalic;
@@ -163,6 +169,14 @@ std::shared_ptr<FontSet> FontSet::load(const FontConfig &config, std::string *er
     impl->textBoldItalic = load(guess(config.textBoldItalic, "lmroman10-bolditalic.otf"), impl->textBold);
     impl->textSans = load(guess(config.textSans, "lmsans10-regular.otf"), impl->textRegular);
     impl->textMono = load(guess(config.textMono, "lmmono10-regular.otf"), impl->textRegular);
+    // Optical sizes are only derived when the regular text font was derived
+    // too (i.e. we are using Latin Modern).
+    if (config.textRegular.empty() && impl->textRegular != 0) {
+        const char *files[2][3] = {{"lmroman7-regular.otf", "lmroman7-bold.otf", "lmroman7-italic.otf"},
+                                   {"lmroman5-regular.otf", "lmroman5-bold.otf", "lmroman7-italic.otf"}};
+        for (int l = 0; l < 2; ++l)
+            for (int k = 0; k < 3; ++k) impl->textOptical[l][k] = load(guess("", files[l][k]), -1);
+    }
     return std::shared_ptr<FontSet>(new FontSet(std::move(impl)));
 }
 

@@ -113,15 +113,15 @@ constexpr AccentDef kAccents[] = {
     {"tilde", 0x303, false, false, true}, {"widetilde", 0x303, true, false, true},
     {"acute", 0x301, false, false, true}, {"grave", 0x300, false, false, true},
     {"dot", 0x307, false, false, true}, {"ddot", 0x308, false, false, true},
-    {"ddddot", 0x20DC, false, false, true}, {"breve", 0x306, false, false, true},
+    {"ddddot", 0x20DC, false, false, true}, {"dddot", 0x20DB, false, false, true}, {"breve", 0x306, false, false, true},
     {"bar", 0x304, false, false, true}, {"vec", 0x20D7, false, false, true},
     {"mathring", 0x30A, false, false, true}, {"widebar", 0x305, true, false, true},
-    {"overrightarrow", 0x2192, true, false, false}, {"overleftarrow", 0x2190, true, false, false},
-    {"overleftrightarrow", 0x2194, true, false, false}, {"Overrightarrow", 0x21D2, true, false, false},
+    {"overrightarrow", 0x20D7, true, false, true}, {"overleftarrow", 0x20D6, true, false, true},
+    {"overleftrightarrow", 0x20E1, true, false, true}, {"Overrightarrow", 0x21D2, true, false, false},
     {"Overleftarrow", 0x21D0, true, false, false}, {"Overleftrightarrow", 0x21D4, true, false, false},
-    {"overrightharpoon", 0x21C0, true, false, false}, {"overleftharpoon", 0x21BC, true, false, false},
-    {"underrightarrow", 0x2192, true, true, false}, {"underleftarrow", 0x2190, true, true, false},
-    {"underleftrightarrow", 0x2194, true, true, false}, {"utilde", 0x330, true, true, false},
+    {"overrightharpoon", 0x20D1, true, false, true}, {"overleftharpoon", 0x20D0, true, false, true},
+    {"underrightarrow", 0x20EF, true, true, true}, {"underleftarrow", 0x20EE, true, true, true},
+    {"underleftrightarrow", 0x34D, true, true, true}, {"utilde", 0x330, true, true, true},
     {"overparen", 0x23DC, true, false, false}, {"underparen", 0x23DD, true, true, false},
     {"overgroup", 0x23E0, true, false, false}, {"undergroup", 0x23E1, true, true, false},
     {"overarc", 0x23DC, true, false, false},
@@ -910,11 +910,11 @@ Fn buildFunctions()
     };
     f["bra"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\vert", false, 0, ""); };
     f["ket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\vert", "\\rangle", false, 0, ""); };
-    f["braket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\rangle", false, 100, "\\mid "); };
+    f["braket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\rangle", false, 0, ""); };
     f["Bra"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\vert", true, 0, ""); };
     f["Ket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\vert", "\\rangle", true, 0, ""); };
     f["Braket"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\langle", "\\rangle", true, 100, "\\;\\middle\\vert\\;"); };
-    f["set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{", "\\}", false, 1, "\\mid "); };
+    f["set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{", "\\}", false, 0, ""); };
     f["Set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{", "\\}", true, 1, "\\;\\middle\\vert\\;"); };
 
     // ---- not yet supported packages: explicit, non-crashing errors ----

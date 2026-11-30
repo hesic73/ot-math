@@ -92,7 +92,9 @@ public:
     void checkBudget();
 
 private:
-    BoxPtr stretch(uint32_t glyph, double target, bool horizontal, double scale, double *italic = nullptr);
+    BoxPtr stretch(uint32_t glyph, double target, bool horizontal, double scale, double *italic = nullptr,
+                   bool exact = false);
+    BoxPtr assemble(uint32_t glyph, double target, bool horizontal, double scale, double *italic);
 
     FontSet::Impl &fonts_;
     const font::OtFont &mf_;

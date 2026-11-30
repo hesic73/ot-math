@@ -259,7 +259,13 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         if (spec->takesCount) p.parseStringArg(beginTok);
         arr->pattern = ArrayNode::ColumnPattern::AlternateRL;
         arr->alignPairs = true;
-        arr->colSep = (name.starts_with("alignat") || name.starts_with("alignedat")) ? 0.0 : 2.0;
+        // Space between column pairs: none for alignat; amsmath's
+        // \minalignsep (10pt) for the inner aligned/split; 2em for the
+        // display-level align (LaTeX spreads pairs across the line width,
+        // which we do not know).
+        if (name.starts_with("alignat") || name.starts_with("alignedat")) arr->colSep = 0.0;
+        else if (spec->display) arr->colSep = 2.0;
+        else arr->colSep = 1.0;
         arr->rowGap = 0.3;  // \jot
         break;
     case K::Gather:

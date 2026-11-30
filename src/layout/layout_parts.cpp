@@ -12,25 +12,47 @@ namespace otmath::layout {
 // ---------------------------------------------------------------------------
 // Stretchy glyphs
 
-BoxPtr Layouter::stretch(uint32_t glyph, double target, bool horizontal, double s, double *italicOut)
+BoxPtr Layouter::stretch(uint32_t glyph, double target, bool horizontal, double s, double *italicOut, bool exact)
 {
+    // Horizontal constructions (arrows, braces) behave like LaTeX's \xxxfill:
+    // exact width from the assembly when one exists, instead of jumping to
+    // the next (possibly much wider) pre-built variant.
+    if (exact && horizontal && target > mf_.advance(glyph) * s) {
+        double ic = 0;
+        if (!mf_.assembly(glyph, true, &ic).empty()) return assemble(glyph, target, true, s, italicOut);
+    }
     // 1. Pre-built size variants.
     auto vars = mf_.variants(glyph, horizontal);
     uint32_t best = glyph;
     double bestSize = 0;
     for (const auto &v : vars) {
         best = v.glyph;
-        bestSize = v.advance * s;
+        if (horizontal) {
+            bestSize = std::max(v.advance, mf_.advance(v.glyph)) * s;
+        } else {
+            // TeX compares the glyph's height + depth (its ink box), not the
+            // MATH table advance; LuaTeX does the same.
+            auto e = mf_.extents(v.glyph);
+            bestSize = (e.height + e.depth) * s;
+        }
         if (bestSize >= target) {
             if (italicOut) *italicOut = mf_.italic(best) * s;
             return glyphBox(0, best, s);
         }
     }
-    // 2. Assembly from parts (TeX/OpenType algorithm: repeat extenders until
+    // 2. Assembly from parts.
+    if (!mf_.assembly(glyph, horizontal, nullptr).empty()) return assemble(glyph, target, horizontal, s, italicOut);
+    if (italicOut) *italicOut = mf_.italic(best) * s;
+    return glyphBox(0, best, s);
+}
+
+BoxPtr Layouter::assemble(uint32_t glyph, double target, bool horizontal, double s, double *italicOut)
+{
+    // TeX/OpenType algorithm: repeat extenders until
     //    the minimal size reaches the target, then spread the overlaps).
     double asmItalic = 0;
     auto parts = mf_.assembly(glyph, horizontal, &asmItalic);
-    if (!parts.empty()) {
+    {
         const double minOverlap = mf_.minConnectorOverlap(horizontal) * s;
         double fixed = 0, ext = 0;
         int nFixed = 0, nExt = 0;
@@ -100,8 +122,6 @@ BoxPtr Layouter::stretch(uint32_t glyph, double target, bool horizontal, double 
         out->italic = asmItalic * s;
         return out;
     }
-    if (italicOut) *italicOut = mf_.italic(best) * s;
-    return glyphBox(0, best, s);
 }
 
 BoxPtr Layouter::verticalStretch(char32_t cp, double target, Style style)
@@ -128,7 +148,7 @@ BoxPtr Layouter::horizontalStretch(char32_t cp, double width, Style style)
 {
     auto g = mf_.glyph(cp);
     if (!g) return charBox(cp, style, false);
-    return stretch(*g, width, true, scale(style));
+    return stretch(*g, width, true, scale(style), nullptr, true);
 }
 
 // ---------------------------------------------------------------------------
@@ -141,21 +161,17 @@ BoxPtr Layouter::fraction(const FractionNode &n, Style style)
     Style numStyle = style.fracNum();
     Style denStyle = style.fracDen();
     if (n.continued) {
-        numStyle = Style{StyleLevel::Display, false};
+        // amsmath: \frac{\strut #2}{\displaystyle #3}
         denStyle = Style{StyleLevel::Display, true};
     }
     BoxPtr num = layoutArg(n.num.get(), numStyle);
     BoxPtr den = layoutArg(n.den.get(), denStyle);
     if (n.continued) {
         // \cfrac puts a \strut in both parts.
-        num = std::make_shared<Box>(*num);
-        auto nn = std::const_pointer_cast<Box>(num);
-        nn->height = std::max(nn->height, 0.85);
-        nn->depth = std::max(nn->depth, 0.35);
-        auto dd = std::make_shared<Box>(*den);
-        dd->height = std::max(dd->height, 0.85);
-        dd->depth = std::max(dd->depth, 0.35);
-        den = dd;
+        auto nn = std::make_shared<Box>(*num);
+        nn->height = std::max(nn->height, 0.84 * scale(numStyle));
+        nn->depth = std::max(nn->depth, 0.36 * scale(numStyle));
+        num = nn;
     }
     const bool display = style.isDisplay();
     double t = n.thickness ? std::max(0.0, toEm(*n.thickness, style)) : ruleThickness(style);
@@ -204,7 +220,7 @@ BoxPtr Layouter::fraction(const FractionNode &n, Style style)
     if (n.leftDelim || n.rightDelim) {
         // Delimiters of a generalized fraction: fixed sizes (TeX sigma20/21;
         // LuaTeX's defaults for OpenType fonts).
-        const double size = display ? 2.39 : 1.01;
+        const double size = display ? 2.40 : 1.01;  // see docs/decisions.md
         parts.push_back(delimiter(n.leftDelim, size * scale(style), style));
         parts.push_back(body);
         parts.push_back(delimiter(n.rightDelim, size * scale(style), style));
@@ -264,6 +280,38 @@ BoxPtr Layouter::radical(const RadicalNode &n, Style style)
 // ---------------------------------------------------------------------------
 // Accents (rule 12) and over/under constructions
 
+namespace {
+
+/// Ink extent of a box tree: top (positive up) and bottom (positive down)
+/// relative to the box baseline, using unclamped glyph extents.
+void inkExtent(const Box &b, double y, const FontSet::Impl &fonts, double &top, double &bottom)
+{
+    if (b.kind == Box::Kind::Glyph) {
+        auto e = fonts.at(b.font).extents(b.glyph);
+        top = std::max(top, e.height * b.size - y);
+        bottom = std::max(bottom, e.depth * b.size + y);
+    } else if (b.kind != Box::Kind::Container) {
+        top = std::max(top, b.height - y);
+        bottom = std::max(bottom, b.depth + y);
+    }
+    for (const auto &c : b.children) inkExtent(*c.box, y + c.y, fonts, top, bottom);
+}
+
+struct Ink {
+    double top, bottom;
+};
+
+Ink inkOf(const Box &b, const FontSet::Impl &fonts)
+{
+    double top = -1e9, bottom = -1e9;
+    inkExtent(b, 0, fonts, top, bottom);
+    if (top < -1e8) top = b.height;
+    if (bottom < -1e8) bottom = b.depth;
+    return {top, bottom};
+}
+
+}  // namespace
+
 BoxPtr Layouter::accent(const AccentNode &n, Style style)
 {
     DepthScope guard(*this);
@@ -286,30 +334,46 @@ BoxPtr Layouter::accent(const AccentNode &n, Style style)
         // Stretchy arrows/braces/parens over or under: stack with gaps.
         BoxPtr acc = horizontalStretch(n.accent, base->width, style);
         const double w = std::max(base->width, acc->width);
+        // Stack on the glyph ink: brace/arrow glyphs are drawn well above
+        // or below their own baseline.
+        const Ink ink = inkOf(*acc, fonts_);
+        // A small fixed gap like LaTeX's \overbrace/\overrightarrow
+        // constructions (which use a few points, not the font's stack gaps).
+        const double gap = 0.1 * scale(style);
         BoxBuilder bb;
         bb.add((w - base->width) / 2, 0, base);
-        if (!n.under) {
-            const double gap = c(HB_OT_MATH_CONSTANT_STRETCH_STACK_GAP_BELOW_MIN, style);
-            bb.add((w - acc->width) / 2, -(base->height + gap + acc->depth), acc);
-        } else {
-            const double gap = c(HB_OT_MATH_CONSTANT_STRETCH_STACK_GAP_ABOVE_MIN, style);
-            bb.add((w - acc->width) / 2, base->depth + gap + acc->height, acc);
-        }
-        return bb.finish(w);
+        if (!n.under) bb.add((w - acc->width) / 2, -(base->height + gap + ink.bottom), acc);
+        else bb.add((w - acc->width) / 2, base->depth + gap + ink.top, acc);
+        auto out = bb.finish(w);
+        // Use ink for the result's extent so that limits sit close.
+        if (!n.under) out->height = base->height + gap + ink.bottom + ink.top;
+        else out->depth = base->depth + gap + ink.top + ink.bottom;
+        return out;
     }
 
     // Math accent glyph (combining mark); wide accents pick a variant.
     BoxPtr acc;
     auto g = mf_.glyph(n.accent);
     if (!g) return base;
-    if (n.stretchy) acc = stretch(*g, base->width, true, s);
-    else acc = glyphBox(0, *g, s);
+    if (n.stretchy) {
+        // Arrow-like combining accents have assemblies: make them exactly as
+        // wide as the base; hats/tildes only have size variants.
+        double ic = 0;
+        const bool hasAssembly = !mf_.assembly(*g, true, &ic).empty();
+        acc = stretch(*g, base->width, true, s, nullptr, hasAssembly);
+    } else {
+        acc = glyphBox(0, *g, s);
+    }
     // Horizontal placement: align attachment points.
     const double baseAttach = (base->isChar && base->topAccent) ? *base->topAccent : base->width / 2;
     const double accAttach = acc->topAccent ? *acc->topAccent : acc->width / 2;
     double accX = baseAttach - accAttach;
+    if (n.stretchy && acc->kind == Box::Kind::Container) accX = (base->width - acc->width) / 2;  // assembled
     if (n.under) {
-        const double y = base->depth + c(HB_OT_MATH_CONSTANT_UNDERBAR_VERTICAL_GAP, style) * 0.5 + acc->height;
+        // Combining marks below are drawn under their own baseline already;
+        // position by ink so that the mark clears the base's depth.
+        const Ink ink = inkOf(*acc, fonts_);
+        const double y = base->depth + 0.05 * s + ink.top;
         BoxBuilder bb;
         double minX = std::min(0.0, accX);
         bb.add(-minX, 0, base);
@@ -415,33 +479,35 @@ BoxPtr Layouter::bigDelim(const BigDelimNode &n, Style style)
 BoxPtr Layouter::extArrow(const ExtArrowNode &n, Style style)
 {
     DepthScope guard(*this);
+    // amsmath \ext@arrow: the arrow is \mathop{arrowfill}\limits with the
+    // labels as limits; the fill is as wide as the widest label plus 14mu of
+    // script-style padding, and never narrower than the plain arrow.
     const Style labelStyle = style.sup();
-    BoxPtr over = n.over ? layoutArg(n.over.get(), labelStyle) : nullptr;
-    BoxPtr under = n.under ? layoutArg(n.under.get(), labelStyle.cramp()) : nullptr;
-    const double pad = 5 * mu(style);  // amsmath: label + 2x 0.5em-ish padding
-    double labelW = std::max(over ? over->width : 0.0, under ? under->width : 0.0);
-    BoxPtr arrow = horizontalStretch(n.arrow, labelW + 2 * pad, style);
-    // Center the arrow glyph on the axis.
-    const double ay = (arrow->height - arrow->depth) / 2 - axis(style);
-    const double w = std::max(arrow->width, labelW + 2 * pad);
+    auto nonEmpty = [](const Node *x) {
+        if (!x) return false;
+        if (auto *l = x->as<MathListNode>()) return !l->items.empty();
+        return true;
+    };
+    BoxPtr over = nonEmpty(n.over.get()) ? layoutArg(n.over.get(), labelStyle) : nullptr;
+    BoxPtr under = nonEmpty(n.under.get()) ? layoutArg(n.under.get(), labelStyle.cramp()) : nullptr;
+    const double pad = 14 * mu(labelStyle);
+    const double labelW = std::max(over ? over->width : 0.0, under ? under->width : 0.0);
+    BoxPtr arrow = horizontalStretch(n.arrow, labelW + pad, style);
+    const double w = std::max(arrow->width, labelW + pad);
     BoxBuilder bb;
-    bb.add((w - arrow->width) / 2, ay, arrow);
-    const double arrowTop = arrow->height - ay;
-    const double arrowBottom = arrow->depth + ay;
+    bb.add((w - arrow->width) / 2, 0, arrow);
+    const Ink ink = inkOf(*arrow, fonts_);
     if (over) {
-        const double gap = c(HB_OT_MATH_CONSTANT_STRETCH_STACK_GAP_BELOW_MIN, style);
-        const double up = std::max(c(HB_OT_MATH_CONSTANT_STRETCH_STACK_TOP_SHIFT_UP, style), arrowTop + gap + over->depth);
-        bb.add((w - over->width) / 2, -up, over);
+        const double dist = std::max(c(HB_OT_MATH_CONSTANT_UPPER_LIMIT_GAP_MIN, style) + over->depth,
+                                     c(HB_OT_MATH_CONSTANT_UPPER_LIMIT_BASELINE_RISE_MIN, style));
+        bb.add((w - over->width) / 2, -(ink.top + dist), over);
     }
     if (under) {
-        const double gap = c(HB_OT_MATH_CONSTANT_STRETCH_STACK_GAP_ABOVE_MIN, style);
-        const double down = std::max(c(HB_OT_MATH_CONSTANT_STRETCH_STACK_BOTTOM_SHIFT_DOWN, style),
-                                     arrowBottom + gap + under->height);
-        bb.add((w - under->width) / 2, down, under);
+        const double dist = std::max(c(HB_OT_MATH_CONSTANT_LOWER_LIMIT_GAP_MIN, style) + under->height,
+                                     c(HB_OT_MATH_CONSTANT_LOWER_LIMIT_BASELINE_DROP_MIN, style));
+        bb.add((w - under->width) / 2, ink.bottom + dist, under);
     }
-    // Thin space on both sides as amsmath does (\mathrel adds the rest).
-    auto inner = bb.finish(w);
-    return hbox({makeKern(mu(style) * 1), inner, makeKern(mu(style) * 1)});
+    return bb.finish(w);
 }
 
 // ---------------------------------------------------------------------------
@@ -461,14 +527,24 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
     std::vector<std::vector<BoxPtr>> cells(nrows, std::vector<BoxPtr>(ncols));
     std::vector<double> colW(ncols, 0), rowH(nrows, 0), rowD(nrows, 0);
     // Struts: \arraystretch * (0.7, 0.3) * baselineskip (12pt).
-    const double strutH = 0.85 * n.arrayStretch * scale(cellStyle);
-    const double strutD = 0.35 * n.arrayStretch * scale(cellStyle);
+    const double strutH = 0.84 * n.arrayStretch * scale(cellStyle);
+    const double strutD = 0.36 * n.arrayStretch * scale(cellStyle);
     for (size_t i = 0; i < nrows; ++i) {
         rowH[i] = strutH;
         rowD[i] = strutD;
         for (size_t j = 0; j < n.rows[i].cells.size(); ++j) {
             const Node *cell = n.rows[i].cells[j].get();
-            BoxPtr b = layoutArg(cell, cellStyle);
+            BoxPtr b;
+            if (n.alignPairs && j % 2 == 1 && cell && cell->kind == NodeKind::MathList) {
+                // amsmath puts {} at the start of every left-aligned column so
+                // that a leading relation gets its spacing.
+                static const MathListNode emptyOrd;
+                std::vector<const Node *> seq{&emptyOrd};
+                for (const auto &it : static_cast<const MathListNode *>(cell)->items) seq.push_back(it.get());
+                b = layoutSeq(seq, cellStyle);
+            } else {
+                b = layoutArg(cell, cellStyle);
+            }
             cells[i][j] = b;
             colW[j] = std::max(colW[j], b->width);
             rowH[i] = std::max(rowH[i], b->height);
@@ -600,7 +676,8 @@ BoxPtr Layouter::textRun(const std::string &utf8, const TextStyle &ts, double si
 {
     std::u32string text = utf8::toU32(utf8);
     std::vector<BoxPtr> boxes;
-    const int preferred = fonts_.textFont(ts);
+    const int level = size < 0.6 ? 2 : size < 0.95 ? 1 : 0;
+    const int preferred = fonts_.textFont(ts, level);
     // Split into runs of characters that the same font can render.
     size_t i = 0;
     while (i < text.size()) {
