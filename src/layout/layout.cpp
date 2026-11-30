@@ -203,12 +203,53 @@ BoxPtr Layouter::layoutSeq(const std::vector<const Node *> &items, Style style)
     std::vector<BoxPtr> boxes;
     boxes.reserve(entries.size() * 2);
     int lastAtom = -1;
+    // A character nucleus (for the italic-correction rule below).
+    auto isCharNoad = [](const Node *n) {
+        if (!n) return false;
+        if (n->kind == NodeKind::Symbol) return true;
+        if (auto *s = n->as<ScriptsNode>()) return s->base && s->base->kind == NodeKind::Symbol;
+        return false;
+    };
+    // Letters and digits in \mathrm/\operatorname (Normal) or \mathit
+    // (Italic) come from the text font as a shaped word, as in LaTeX.
+    auto textRunnable = [](const Entry &e) -> const SymbolNode * {
+        auto *s = e.node->as<SymbolNode>();
+        if (!s || s->cls != AtomClass::Ord) return nullptr;
+        if (s->variant != MathVariant::Normal && s->variant != MathVariant::Italic) return nullptr;
+        const char32_t c = s->cp;
+        const bool alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+        return alnum ? s : nullptr;
+    };
     for (size_t i = 0; i < entries.size(); ++i) {
         Entry &e = entries[i];
         SizeScope sizeScope(*this, baseSize * e.size);
         BoxPtr b;
-        if (auto *sym = e.node->as<SymbolNode>()) b = symbol(*sym, e.style, false);
-        else b = layoutNode(*e.node, e.style);
+        if (const SymbolNode *first = textRunnable(e)) {
+            std::string word;
+            size_t j = i;
+            while (j < entries.size()) {
+                const SymbolNode *s = textRunnable(entries[j]);
+                if (!s || s->variant != first->variant || entries[j].size != e.size
+                    || entries[j].style.level != e.style.level || entries[j].color != e.color)
+                    break;
+                word += static_cast<char>(s->cp);
+                ++j;
+            }
+            TextStyle ts;
+            ts.italic = first->variant == MathVariant::Italic;
+            b = textRun(word, ts, scale(e.style), std::nullopt);
+            i = j - 1;  // the word is one Ord atom
+        } else if (auto *sym = e.node->as<SymbolNode>()) {
+            b = symbol(*sym, e.style, true);
+            // LuaTeX inserts the italic correction only between a character
+            // and a following character noad (not at the end of a list, not
+            // before boxes such as \left...\right or fractions).
+            if (b->italic > 0 && !sym->largeOp && i + 1 < entries.size() && isCharNoad(entries[i + 1].node)) {
+                b = hbox({b, makeKern(b->italic)});
+            }
+        } else {
+            b = layoutNode(*e.node, e.style);
+        }
         if (!b) continue;
         if (e.color) b = withColor(b, *e.color);
         if (e.cls != AtomClass::None) {
@@ -231,7 +272,7 @@ BoxPtr Layouter::layoutArg(const Node *node, Style style)
 {
     if (!node) return makeEmpty();
     if (auto *l = node->as<MathListNode>()) return layoutList(*l, style);
-    if (auto *s = node->as<SymbolNode>()) return symbol(*s, style, false);
+    if (auto *s = node->as<SymbolNode>()) return symbol(*s, style, true);
     return layoutNode(*node, style);
 }
 
@@ -241,7 +282,7 @@ BoxPtr Layouter::layoutNode(const Node &node, Style style)
     checkBudget();
     switch (node.kind) {
     case NodeKind::MathList: return layoutList(static_cast<const MathListNode &>(node), style);
-    case NodeKind::Symbol: return symbol(static_cast<const SymbolNode &>(node), style, false);
+    case NodeKind::Symbol: return symbol(static_cast<const SymbolNode &>(node), style, true);
     case NodeKind::Atom: {
         auto &a = static_cast<const AtomNode &>(node);
         BoxPtr b = layoutArg(a.body.get(), style);
@@ -376,10 +417,6 @@ BoxPtr Layouter::charBox(char32_t cp, Style style, bool useSsty)
     return glyphBox(0, 0, s);  // .notdef
 }
 
-// TeX rule 17. Measured against LuaLaTeX + Latin Modern Math: keeping it
-// matches more formulas (568 vs 552 of 761 within 0.05em).
-static constexpr bool kAddItalicCorrection = true;
-
 BoxPtr Layouter::symbol(const SymbolNode &sym, Style style, bool asNucleus)
 {
     checkBudget();
@@ -416,14 +453,9 @@ BoxPtr Layouter::symbol(const SymbolNode &sym, Style style, bool asNucleus)
     }
     BoxPtr b = charBox(cp, style);
     (void)s;
-    if (kAddItalicCorrection && !asNucleus && b->italic > 0 && sym.cls == AtomClass::Ord) {
-        // Rule 17: add the italic correction to the width of a character
-        // that has no scripts.
-        auto copy = std::make_shared<Box>(*b);
-        copy->width += b->italic;
-        copy->italic = 0;
-        return copy;
-    }
+    // The italic correction is not added here: layoutSeq inserts it only
+    // before a following character, as LuaTeX does.
+    (void)asNucleus;
     return b;
 }
 
@@ -554,6 +586,7 @@ BoxPtr Layouter::scripts(const ScriptsNode &n, Style style)
     const double w = baseBox->width;
     double end = x + w;
     const double italic = baseBox->italic;
+    double supEndX = 0, subEndX = 0;
     if (supBox) {
         double k = 0;
         if (isChar && supBox->isChar) {
@@ -571,6 +604,7 @@ BoxPtr Layouter::scripts(const ScriptsNode &n, Style style)
         const double sx = x + w + (op ? 0 : italic) + k;
         bb.add(sx, -u1, supBox);
         end = std::max(end, sx + supBox->width);
+        supEndX = sx + supBox->width;
     }
     if (subBox) {
         double k = 0;
@@ -588,8 +622,16 @@ BoxPtr Layouter::scripts(const ScriptsNode &n, Style style)
         const double sx = x + w + (op ? -italic : 0) + k;
         bb.add(sx, v1, subBox);
         end = std::max(end, sx + subBox->width);
+        subEndX = sx + subBox->width;
     }
-    return bb.finish(end + spaceAfter);
+    // TeX packs nucleus, (negative) kern and the scripts box: the width is
+    // where the scripts end, which can be left of the nucleus' right edge
+    // for slanted operators (\iiint_V).
+    double scriptsEnd = 0;
+    if (supBox) scriptsEnd = std::max(scriptsEnd, supEndX);
+    if (subBox) scriptsEnd = std::max(scriptsEnd, subEndX);
+    if (!supBox && !subBox) scriptsEnd = end;
+    return bb.finish(scriptsEnd + spaceAfter);
 }
 
 }  // namespace otmath::layout

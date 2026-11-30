@@ -193,7 +193,7 @@ TEST(layout_golden_lualatex)
         if (dw <= tol && dh <= tol && dd <= tol) ++within;
     }
     std::cerr << "  golden (lualatex): " << within << "/" << total << " within " << tol << "em\n";
-    constexpr int kFloor = 580;
+    constexpr int kFloor = 620;
     CHECK(within >= kFloor);
 }
 

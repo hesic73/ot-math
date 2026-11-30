@@ -69,8 +69,15 @@ reading of Appendix G, we followed LuaTeX:
 15. **Large operators with `\nolimits`**: superscript at the advance width,
     subscript pulled left by the italic correction (TeX adds δ to the sup
     instead; the OpenType convention differs).
-16. **Rule 17 italic correction is kept** for ordinary characters without
-    scripts: measured 568 vs 552 matches (of 761) with vs without.
+16. **Italic correction (rule 17) as LuaTeX does it**: inserted only between
+    a character and a following character noad (`fx`, `f(`, `f+`), not at the
+    end of a list and not before boxes (`P\left(`, fractions). Verified with
+    `\showbox` in LuaLaTeX. Scripts: the box width is where the scripts end
+    (nucleus + kern + scripts, as TeX packs it), so `\iiint_V` is narrower than
+    the operator glyph.
+16a. **`\mathrm`, `\mathit` and operator names use the text font** (LM Roman,
+    shaped as one word with kerning), as LaTeX's `\operator@font` does; other
+    alphabets (`\mathbf`, `\mathbb`, …) use the math font's alphanumerics.
 17. **Vertical size variants are chosen by ink height+depth**, not the MATH
     table's advance. This reproduces TeX's choice (e.g. display `\binom`
     picks the 3.0 em parenthesis).
