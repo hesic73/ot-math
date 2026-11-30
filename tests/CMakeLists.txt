@@ -5,7 +5,7 @@ add_executable(mathset-unit-tests
   unit/test_parser.cpp
   unit/test_layout.cpp
 )
-target_link_libraries(mathset-unit-tests PRIVATE mathset)
+target_link_libraries(mathset-unit-tests PRIVATE mathset PkgConfig::HARFBUZZ)
 target_include_directories(mathset-unit-tests PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/unit)
 target_compile_definitions(mathset-unit-tests PRIVATE MATHSET_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME unit COMMAND mathset-unit-tests)

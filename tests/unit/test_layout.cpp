@@ -2,14 +2,18 @@
 // no font is available.
 #include "check.h"
 #include "mini_json.h"
+#include "font/fontset_impl.h"
+#include "font/ot_font.h"
 #include "mathset/engine.h"
 #include "mathset/mathset.h"
+#include "mathset/outline.h"
 #include "mathset/svg.h"
 
 #include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <random>
@@ -43,6 +47,111 @@ std::string readFile(const std::string &p)
     std::stringstream ss;
     ss << in.rdbuf();
     return ss.str();
+}
+
+void glyphOutlineBox(const GlyphOutline &o, double s, double &x0, double &x1, double &y0, double &y1, bool &any)
+{
+    any = false;
+    x0 = x1 = y0 = y1 = 0;
+    for (size_t i = 0; i + 1 < o.points.size(); i += 2) {
+        const double x = o.points[i] * s, y = o.points[i + 1] * s;
+        if (!any) {
+            x0 = x1 = x;
+            y0 = y1 = y;
+            any = true;
+        } else {
+            x0 = std::min(x0, x);
+            x1 = std::max(x1, x);
+            y0 = std::min(y0, y);
+            y1 = std::max(y1, y);
+        }
+    }
+}
+
+/// How far drawn ink sticks out of the formula box, in em, after allowing each
+/// glyph its own side bearing (italic V extends ~0.19em past its advance; that
+/// is the font, not the layout). `tol` is subtracted, so a positive result is
+/// a real overflow. Zero when nothing is drawn.
+double unexplainedOverflow(const Formula &f, OutlineCache &outlines, double tol, std::string *why)
+{
+    const DisplayList &dl = f.list;
+    double worst = 0;
+    auto note = [&](double o, const std::string &w) {
+        if (o > worst) {
+            worst = o;
+            if (why) *why = w;
+        }
+    };
+    for (const DisplayItem &it : dl.items) {
+        if (it.type == DisplayItem::Type::Glyph) {
+            auto g = outlines.get(it.font, it.glyph);
+            if (!g || g->empty()) continue;
+            double x0, x1, y0, y1;
+            bool any = false;
+            glyphOutlineBox(*g, it.size, x0, x1, y0, y1, any);
+            if (!any) continue;
+            const font::OtFont &font = fonts()->impl().at(it.font);
+            const double adv = font.advance(it.glyph);
+            const auto ext = font.extents(it.glyph);
+            const double s = it.size;
+            const double bearL = std::max(0.0, -ext.left) * s;
+            const double bearR = std::max(0.0, ext.right - adv) * s;
+            const double inkL = it.x + x0, inkR = it.x + x1;
+            const double inkT = it.y + y0, inkB = it.y + y1;
+            const double metT = it.y - std::max(0.0, ext.height) * s;
+            const double metB = it.y + std::max(0.0, ext.depth) * s;
+            const double bearT = std::max(0.0, metT - inkT);
+            const double bearB = std::max(0.0, inkB - metB);
+            const double oL = std::max(0.0, -inkL - bearL - tol);
+            const double oR = std::max(0.0, inkR - dl.width - bearR - tol);
+            const double oT = std::max(0.0, -dl.height - inkT - bearT - tol);
+            const double oB = std::max(0.0, inkB - dl.depth - bearB - tol);
+            const double o = std::max({oL, oR, oT, oB});
+            if (o > 0) {
+                std::ostringstream w;
+                w << "glyph " << it.glyph << " L" << oL << " R" << oR << " T" << oT << " B" << oB;
+                note(o, w.str());
+            }
+        } else if (it.type == DisplayItem::Type::Rect || it.type == DisplayItem::Type::FrameRect) {
+            const double oL = std::max(0.0, -static_cast<double>(it.x) - tol);
+            const double oR = std::max(0.0, it.x + it.w - dl.width - tol);
+            const double oT = std::max(0.0, -dl.height - it.y - tol);
+            const double oB = std::max(0.0, it.y + it.h - dl.depth - tol);
+            const double o = std::max({oL, oR, oT, oB});
+            if (o > 0) note(o, it.type == DisplayItem::Type::Rect ? "rect" : "frame");
+        } else if (it.type == DisplayItem::Type::Line) {
+            const double t = it.thickness * 0.5;
+            const double x0 = std::min(it.x, it.x + it.w) - t;
+            const double x1 = std::max(it.x, it.x + it.w) + t;
+            const double y0 = std::min(it.y, it.y + it.h) - t;
+            const double y1 = std::max(it.y, it.y + it.h) + t;
+            const double oL = std::max(0.0, -x0 - tol);
+            const double oR = std::max(0.0, x1 - dl.width - tol);
+            const double oT = std::max(0.0, -dl.height - y0 - tol);
+            const double oB = std::max(0.0, y1 - dl.depth - tol);
+            const double o = std::max({oL, oR, oT, oB});
+            if (o > 0) note(o, "line");
+        }
+    }
+    return worst;
+}
+
+/// Commands whose ink is supposed to leave the box: zero-width laps, \smash,
+/// cancel.sty's \hidewidth label, and an explicit negative shift.
+bool deliberateOverhang(std::string_view s)
+{
+    auto has = [&](std::string_view n) { return s.find(n) != std::string_view::npos; };
+    if (has("\\mathllap") || has("\\mathrlap") || has("\\mathclap") || has("\\llap") || has("\\rlap") || has("\\clap")
+        || has("\\smash") || has("\\cancelto") || has("\\!"))
+        return true;
+    for (size_t i = 0; (i = s.find("\\kern", i)) != std::string_view::npos;) {
+        size_t j = i + 5;
+        while (j < s.size() && (s[j] == ' ' || s[j] == '\t')) ++j;
+        if (j < s.size() && s[j] == '-') return true;
+        i += 5;
+    }
+    if (has("\\hspace{-") || has("\\hspace{ -")) return true;
+    return false;
 }
 
 }  // namespace
@@ -604,4 +713,109 @@ TEST(layout_sizes_and_array_material)
     CHECK_NEAR(padded - tight, 1.0, 1e-6);
     const double withDot = ts("\\begin{array}{r@{.}l}3&14\\end{array}").list.width;
     CHECK_NEAR(withDot, ts("3.14").list.width + 1.0, 1e-6);  // outer \\arraycolsep stays
+}
+
+TEST(layout_cd_vertical_labels_inside)
+{
+    if (!fonts()) return;
+    // Labels used to be \llap/\rlap, so g was drawn at a negative x and h
+    // past the width. They now take width inside the column.
+    const char *samples[] = {
+        "\\begin{CD} A @>f>> B \\\\ @VgVV @VVhV \\\\ C @>>k> D \\end{CD}",
+        "\\begin{CD} A @>f>> B \\\\ @V{g}V{x}V \\\\ C @>>k> D \\end{CD}",
+        "\\begin{CD} X @>>> Y \\\\ @A{long}A{label}A \\\\ Z @>>> W \\end{CD}",
+    };
+    OutlineCache outlines(*fonts());
+    for (const char *s : samples) {
+        Formula f = ts(s);
+        CHECK(!f.hasErrors());
+        std::string why;
+        const double over = unexplainedOverflow(f, outlines, 0.10, &why);
+        if (over > 0) std::cerr << "  CD overflow " << over << " " << why << " in " << s << "\n";
+        CHECK(over == 0);
+        double minX = 1e9, maxSlot = -1e9;
+        for (const auto &it : f.list.items) {
+            if (it.type != DisplayItem::Type::Glyph || it.glyph == 0) continue;
+            minX = std::min(minX, static_cast<double>(it.x));
+            const double adv = fonts()->impl().at(it.font).advance(it.glyph) * it.size;
+            maxSlot = std::max(maxSlot, it.x + adv);
+        }
+        CHECK(minX >= -0.02);
+        CHECK(maxSlot <= f.list.width + 0.02);
+    }
+    // A one-sided label widens the entry: the arrow stays centred, so the
+    // empty side takes the same width as the label.
+    Formula bare = ts("\\begin{CD} A @>f>> B \\\\ @VVV @VVV \\\\ C @>>k> D \\end{CD}");
+    Formula labeled = ts(samples[0]);
+    CHECK(labeled.list.width > bare.list.width + 0.3);
+    // g sits against the arrow, and A is centred on that arrow (amscd's
+    // \hfill centres the arrow in the column; the label must not move it).
+    struct G {
+        double x, y, adv, c;
+    };
+    std::vector<G> gs;
+    for (const auto &it : labeled.list.items) {
+        if (it.type != DisplayItem::Type::Glyph || it.glyph == 0) continue;
+        const double adv = fonts()->impl().at(it.font).advance(it.glyph) * it.size;
+        gs.push_back({it.x, it.y, adv, it.x + adv / 2});
+    }
+    const G label = *std::min_element(gs.begin(), gs.end(), [](G a, G b) { return a.x < b.x; });
+    bool abuts = false;
+    double arrowC = 0;
+    for (const G &p : gs) {
+        if (std::abs(p.x - (label.x + label.adv)) < 0.02 && p.adv > label.adv) {
+            abuts = true;
+            arrowC = p.c;
+        }
+    }
+    CHECK(abuts);
+    bool centered = false;
+    for (const G &p : gs)
+        if (p.y < label.y - 0.5 && p.adv > 0.6 && std::abs(p.c - arrowC) < 0.02) centered = true;
+    CHECK(centered);
+}
+
+// Every corpus formula's drawn ink stays inside the reported box, apart from
+// constructs that overhang on purpose and a glyph's own side bearing.
+TEST(layout_ink_inside_box)
+{
+    if (!fonts()) return;
+    OutlineCache outlines(*fonts());
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::path(MATHSET_SOURCE_DIR) / "tests" / "corpus";
+    int checked = 0, allowed = 0;
+    std::string failures;
+    for (const auto &ent : fs::directory_iterator(dir)) {
+        if (ent.path().extension() != ".txt") continue;
+        std::ifstream in(ent.path());
+        std::string line;
+        int n = 0;
+        while (std::getline(in, line)) {
+            if (line.empty() || line[0] == '#') continue;
+            bool display = true;
+            std::string src = line;
+            if (src.rfind("@inline ", 0) == 0) {
+                display = false;
+                src = src.substr(8);
+            }
+            ++n;
+            Formula f = ts(src, display);
+            ++checked;
+            std::string why;
+            const double over = unexplainedOverflow(f, outlines, 0.10, &why);
+            if (over <= 0) continue;
+            char id[96];
+            std::snprintf(id, sizeof id, "%s-%03d", ent.path().stem().c_str(), n);
+            if (deliberateOverhang(src)) {
+                ++allowed;
+                continue;
+            }
+            failures += std::string(id) + " +" + std::to_string(over) + "em (" + why + ") " + src.substr(0, 80) + "\n";
+        }
+    }
+    if (!failures.empty()) std::cerr << failures;
+    std::cerr << "  ink-inside: " << checked << " formulas, " << allowed << " deliberate overhangs\n";
+    CHECK(failures.empty());
+    CHECK(checked > 800);
+    CHECK(allowed > 0);
 }
