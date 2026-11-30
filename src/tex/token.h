@@ -1,13 +1,13 @@
 // Tokens and the tokenizer (internal).
 #pragma once
 
-#include "otmath/ast.h"
+#include "mathset/ast.h"
 
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 /// TeX category codes we distinguish. Catcodes are fixed (no \catcode).
 enum class Cat : uint8_t {
@@ -86,4 +86,4 @@ std::vector<Token> tokenize(std::string_view source, uint32_t spanOffset = 0);
 /// Debug representation of a token list, e.g. "\\frac {a} {b}".
 std::string tokensToString(const std::vector<Token> &tokens);
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

@@ -7,18 +7,18 @@
 // be shared.
 #pragma once
 
-#include "otmath/ast.h"
+#include "mathset/ast.h"
 
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
 
-namespace otmath::font {
+namespace mathset::font {
 class OtFont;
 }
 
-namespace otmath::layout {
+namespace mathset::layout {
 
 struct Box;
 using BoxPtr = std::shared_ptr<const Box>;
@@ -87,4 +87,4 @@ std::shared_ptr<Box> withErrorColor(BoxPtr b, Color c);
 /// Copy of `b` with different metrics (phantoms, smash, laps).
 std::shared_ptr<Box> resized(BoxPtr b, double width, double height, double depth, double dx = 0);
 
-}  // namespace otmath::layout
+}  // namespace mathset::layout

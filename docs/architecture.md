@@ -16,7 +16,7 @@ layoutParsed()                                  src/layout/
 toSvg()             DisplayList → SVG           src/output/svg.cpp
 ```
 
-`otmath::typeset()` = `parse()` + `layoutParsed()`. Nothing throws to the
+`mathset::typeset()` = `parse()` + `layoutParsed()`. Nothing throws to the
 caller: parse problems become `ErrorNode`s plus `Diagnostic`s; resource
 limits become a single fatal error (whole formula replaced by a red message).
 
@@ -67,7 +67,7 @@ family is collected per list and turned into a `FractionNode` at the end.
 * Depth limit (`maxDepth`) is checked on every group/argument/command, node
   count limit in `make<T>()`, cell count per array.
 
-### AST (`include/otmath/ast.h`)
+### AST (`include/mathset/ast.h`)
 `Node` subclasses with a `kind` tag and `as<T>()`. Each node has an
 `atomClass()` used for spacing. Scripts are a `ScriptsNode` wrapping the base
 (with optional pre-scripts and a `LimitsMode`). `dump()` prints an
@@ -132,7 +132,7 @@ and `errors.txt`; our tests run them.
 ## Tests
 
 `tests/unit` uses a tiny in-repo harness (`check.h`): `TEST(name)`,
-`CHECK`, `CHECK_EQ`, `CHECK_NEAR`; `otmath-unit-tests [substring]` runs a
+`CHECK`, `CHECK_EQ`, `CHECK_NEAR`; `mathset-unit-tests [substring]` runs a
 subset. Layout tests skip themselves if no math font is found. The golden
 test compares against `tests/golden/lualatex-metrics.json` and fails if
 fewer than a floor of formulas are within 0.05 em — raise the floor

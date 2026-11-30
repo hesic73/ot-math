@@ -1,7 +1,7 @@
 // SVG writer: glyph outlines via FreeType, deduplicated with <defs>/<use>.
-#include "otmath/svg.h"
+#include "mathset/svg.h"
 
-#include "otmath/outline.h"
+#include "mathset/outline.h"
 
 
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <optional>
 #include <sstream>
 
-namespace otmath {
+namespace mathset {
 
 namespace {
 
@@ -150,4 +150,4 @@ std::string toSvg(const FontSet &fonts, const Formula &f, const SvgOptions &o)
     return os.str();
 }
 
-}  // namespace otmath
+}  // namespace mathset

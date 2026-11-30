@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace otmath::layout {
+namespace mathset::layout {
 
 // ---------------------------------------------------------------------------
 // Stretchy glyphs
@@ -1031,4 +1031,4 @@ BoxPtr Layouter::layoutTag(const Node &tag)
     return layoutNode(tag, Style{StyleLevel::Text, false});
 }
 
-}  // namespace otmath::layout
+}  // namespace mathset::layout

@@ -1,10 +1,10 @@
 #include "check.h"
-#include "otmath/parser.h"
+#include "mathset/parser.h"
 
 #include <fstream>
 #include <string>
 
-using namespace otmath;
+using namespace mathset;
 
 namespace {
 
@@ -356,7 +356,7 @@ TEST(parser_corpus_smoke)
                            "errors", "adversarial", "realworld"};
     int count = 0;
     for (const char *f : files) {
-        std::ifstream in(std::string(OTMATH_SOURCE_DIR) + "/tests/corpus/" + f + ".txt");
+        std::ifstream in(std::string(MATHSET_SOURCE_DIR) + "/tests/corpus/" + f + ".txt");
         std::string line;
         while (std::getline(in, line)) {
             if (line.empty() || line[0] == '#') continue;

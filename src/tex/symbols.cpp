@@ -3,7 +3,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 namespace {
 
@@ -399,4 +399,4 @@ char32_t negatedOf(char32_t cp)
     }
 }
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

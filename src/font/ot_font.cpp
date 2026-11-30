@@ -1,6 +1,6 @@
 #include "ot_font.h"
 
-namespace otmath::font {
+namespace mathset::font {
 
 std::unique_ptr<OtFont> OtFont::open(const std::string &path, int index, std::string *error)
 {
@@ -160,4 +160,4 @@ std::vector<OtFont::Shaped> OtFont::shape(std::u32string_view text) const
     return out;
 }
 
-}  // namespace otmath::font
+}  // namespace mathset::font

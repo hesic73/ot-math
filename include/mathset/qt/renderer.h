@@ -1,15 +1,15 @@
-// otmath_qt — draws otmath display lists with QPainter.
+// mathset_qt — draws mathset display lists with QPainter.
 //
-// Layout is done once in em units (otmath::typeset); drawing scales it to any
+// Layout is done once in em units (mathset::typeset); drawing scales it to any
 // size (pxPerEm) and colour. Glyphs are drawn as filled QPainterPaths built
 // from the fonts' outlines (FreeType) and cached per (font, glyph), so the
 // result is resolution independent, identical to the SVG output, and works on
 // every paint device (raster, PDF, printer).
 #pragma once
 
-#include "otmath/display_list.h"
-#include "otmath/fonts.h"
-#include "otmath/otmath.h"
+#include "mathset/display_list.h"
+#include "mathset/fonts.h"
+#include "mathset/mathset.h"
 
 #include <QColor>
 #include <QPainterPath>
@@ -20,7 +20,7 @@
 
 class QPainter;
 
-namespace otmath::qt {
+namespace mathset::qt {
 
 class Renderer {
 public:
@@ -61,4 +61,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace otmath::qt
+}  // namespace mathset::qt

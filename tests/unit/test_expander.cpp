@@ -1,8 +1,8 @@
 #include "check.h"
 #include "tex/macros.h"
 
-using namespace otmath;
-using namespace otmath::tex;
+using namespace mathset;
+using namespace mathset::tex;
 
 namespace {
 

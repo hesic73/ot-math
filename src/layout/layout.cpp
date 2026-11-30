@@ -9,7 +9,7 @@
 #include <cstdlib>
 #include <stdexcept>
 
-namespace otmath::layout {
+namespace mathset::layout {
 
 // ---------------------------------------------------------------------------
 // Styles
@@ -634,4 +634,4 @@ BoxPtr Layouter::scripts(const ScriptsNode &n, Style style)
     return bb.finish(scriptsEnd + spaceAfter);
 }
 
-}  // namespace otmath::layout
+}  // namespace mathset::layout

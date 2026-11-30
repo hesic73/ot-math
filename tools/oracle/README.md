@@ -1,7 +1,7 @@
 # Reference oracles
 
 Two independent reference renderers for the formula corpus in `tests/corpus/`, plus an HTML
-report that puts ot-math's output next to them:
+report that puts mathset's output next to them:
 
 | script | engine | output |
 |---|---|---|
@@ -10,7 +10,7 @@ report that puts ot-math's output next to them:
 | `make-report.py` | — | side-by-side `report.html` with metric deltas |
 
 LuaLaTeX is the closer reference for **metrics** (it is real TeX with an OpenType math font,
-like ot-math). MathJax is the broader reference for **command coverage** (it is what Typora
+like mathset). MathJax is the broader reference for **command coverage** (it is what Typora
 uses) but its fonts and some layout rules differ from TeX (see "Known differences").
 
 ## Safety: always run under a memory cap

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace otmath::layout {
+namespace mathset::layout {
 
 void BoxBuilder::add(double x, double y, BoxPtr b)
 {
@@ -114,4 +114,4 @@ std::shared_ptr<Box> resized(BoxPtr b, double width, double height, double depth
     return out;
 }
 
-}  // namespace otmath::layout
+}  // namespace mathset::layout

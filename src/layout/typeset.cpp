@@ -3,7 +3,7 @@
 
 #include <stdexcept>
 
-namespace otmath {
+namespace mathset {
 
 namespace {
 
@@ -165,4 +165,4 @@ Formula typeset(const FontSet &fonts, std::string_view latex, const TypesetOptio
     return layoutParsed(fonts, parsed, options);
 }
 
-}  // namespace otmath
+}  // namespace mathset

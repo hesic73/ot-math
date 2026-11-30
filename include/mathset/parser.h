@@ -1,7 +1,7 @@
-// otmath — LaTeX front end: tokenizer -> macro expander -> parser.
+// mathset — LaTeX front end: tokenizer -> macro expander -> parser.
 #pragma once
 
-#include "otmath/ast.h"
+#include "mathset/ast.h"
 
 #include <functional>
 #include <memory>
@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace otmath {
+namespace mathset {
 
 /// A problem found while reading the source. Parsing never throws to the
 /// caller; problems are reported here and as ErrorNodes in the tree.
@@ -111,4 +111,4 @@ ParseResult parse(std::string_view latex, const ParseOptions &options = {});
 /// has finished typing a construct. Cheap; does not expand macros.
 bool isComplete(std::string_view latex);
 
-}  // namespace otmath
+}  // namespace mathset

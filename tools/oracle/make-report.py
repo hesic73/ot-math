@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Side-by-side HTML comparison of ot-math output against the reference oracles (stdlib only).
+"""Side-by-side HTML comparison of mathset output against the reference oracles (stdlib only).
 
     python3 make-report.py --ours ../../build/corpus-out --ref out/mathjax [--ref2 out/lualatex] \
                            --out report.html [--tol 0.05]
@@ -131,7 +131,7 @@ def main():
     opts = "".join(f'<option value="{html.escape(f)}">{html.escape(f)}</option>' for f in files)
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ot-math oracle report</title>
+<title>mathset oracle report</title>
 <style>
 body{{font:14px system-ui,sans-serif;margin:16px;background:#fff;color:#111}}
 table{{border-collapse:collapse;width:100%}}
@@ -148,7 +148,7 @@ td.tex{{max-width:320px}}
 .bad{{background:#fdd;color:#900;font-weight:bold}} .good{{color:#070}} .na{{color:#aaa}}
 #bar{{margin-bottom:10px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}}
 </style></head><body>
-<h1>ot-math oracle report</h1>
+<h1>mathset oracle report</h1>
 <div id="bar">
 <label>File: <select id="file"><option value="">(all)</option>{opts}</select></label>
 <label><input type="checkbox" id="over"> only rows over tolerance ({a.tol} em)</label>

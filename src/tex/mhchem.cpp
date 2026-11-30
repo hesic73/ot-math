@@ -12,7 +12,7 @@
 #include <cctype>
 #include <string>
 
-namespace otmath::tex {
+namespace mathset::tex {
 namespace {
 
 struct In {
@@ -686,4 +686,4 @@ std::string mhchemToTex(std::string_view input, bool physicalUnits)
     return Ce(input).run();
 }
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

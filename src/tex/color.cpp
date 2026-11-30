@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <sstream>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 namespace {
 
@@ -116,4 +116,4 @@ std::optional<Color> parseColorSpec(const std::string &model, const std::string 
     return std::nullopt;
 }
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

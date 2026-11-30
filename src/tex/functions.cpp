@@ -4,7 +4,7 @@
 
 #include <cstdlib>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 namespace {
 
@@ -1021,4 +1021,4 @@ const std::unordered_map<std::string, Handler> &mathFunctions()
     return table;
 }
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

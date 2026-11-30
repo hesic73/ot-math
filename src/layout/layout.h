@@ -4,12 +4,12 @@
 
 #include "box.h"
 #include "font/fontset_impl.h"
-#include "otmath/otmath.h"
+#include "mathset/mathset.h"
 
 #include <stdexcept>
 #include <vector>
 
-namespace otmath::layout {
+namespace mathset::layout {
 
 /// TeX style: level + cramped flag.
 struct Style {
@@ -135,4 +135,4 @@ struct DepthScope {
     ~DepthScope() { --l.depth_; }
 };
 
-}  // namespace otmath::layout
+}  // namespace mathset::layout

@@ -1,7 +1,7 @@
 #include "check.h"
 #include "tex/token.h"
 
-using namespace otmath::tex;
+using namespace mathset::tex;
 
 static std::string tok(std::string_view s) { return tokensToString(tokenize(s)); }
 

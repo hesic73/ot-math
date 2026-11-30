@@ -1,11 +1,11 @@
-// otmath — font configuration.
+// mathset — font configuration.
 #pragma once
 
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace otmath {
+namespace mathset {
 
 struct FontConfig {
     /// OpenType font with a MATH table (required). Empty = built-in default
@@ -46,4 +46,4 @@ private:
 /// The default math font path compiled into the library ("" if none found at build time).
 std::string defaultMathFontPath();
 
-}  // namespace otmath
+}  // namespace mathset

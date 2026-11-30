@@ -1,7 +1,7 @@
 // Macro definitions and the macro expander (internal).
 #pragma once
 
-#include "otmath/parser.h"
+#include "mathset/parser.h"
 #include "token.h"
 
 #include <optional>
@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 /// A macro meaning. Parameter references in `body` are Char tokens with
 /// cat == Parameter and cp == 1..9; a literal '#' (from "##") is cat ==
@@ -33,16 +33,16 @@ struct EnvDef {
     std::vector<Token> begin, end;
 };
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex
 
-namespace otmath {
+namespace mathset {
 struct MacroTable::Impl {
     std::unordered_map<std::string, tex::MacroDef> macros;
     std::unordered_map<std::string, tex::EnvDef> envs;
 };
-}  // namespace otmath
+}  // namespace mathset
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 /// Thrown for unrecoverable problems (resource limits). Caught by parse().
 struct FatalError : std::runtime_error {
@@ -120,4 +120,4 @@ private:
     std::vector<std::pair<std::string, std::vector<Token>>> envStack_;
 };
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

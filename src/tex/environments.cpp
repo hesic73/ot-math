@@ -3,7 +3,7 @@
 
 #include <cstdlib>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 struct EnvSpec {
     enum class Kind : uint8_t { Array, Matrix, Cases, Align, Gather, Multline, Equation, Subarray, Eqnarray };
@@ -504,4 +504,4 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
     return result;
 }
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

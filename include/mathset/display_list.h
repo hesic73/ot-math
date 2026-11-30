@@ -1,4 +1,4 @@
-// otmath — layout output: a flat, paint-ordered display list.
+// mathset — layout output: a flat, paint-ordered display list.
 //
 // Coordinates are in em of the base font size (multiply by the pixel size to
 // get pixels). The origin is the left end of the baseline; x grows to the
@@ -6,12 +6,12 @@
 // baseline has y == 0 and something raised by 0.5em has y == -0.5.
 #pragma once
 
-#include "otmath/ast.h"
+#include "mathset/ast.h"
 
 #include <cstdint>
 #include <vector>
 
-namespace otmath {
+namespace mathset {
 
 struct DisplayItem {
     enum class Type : uint8_t {
@@ -57,4 +57,4 @@ struct PlacedTag {
     double baseline = 0;
 };
 
-}  // namespace otmath
+}  // namespace mathset

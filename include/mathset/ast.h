@@ -1,4 +1,4 @@
-// otmath — math AST.
+// mathset — math AST.
 //
 // The parser turns LaTeX into a tree of Nodes. The tree is close to TeX's
 // "noad" lists (TeXbook ch. 17 / Appendix G) but shaped for convenience:
@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-namespace otmath {
+namespace mathset {
 
 /// Byte range into the original source string.
 struct SourceSpan {
@@ -499,4 +499,4 @@ std::string dump(const Node &node);
 
 const char *atomClassName(AtomClass c);
 
-}  // namespace otmath
+}  // namespace mathset

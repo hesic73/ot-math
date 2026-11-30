@@ -2,9 +2,9 @@
 // no font is available.
 #include "check.h"
 #include "mini_json.h"
-#include "otmath/engine.h"
-#include "otmath/otmath.h"
-#include "otmath/svg.h"
+#include "mathset/engine.h"
+#include "mathset/mathset.h"
+#include "mathset/svg.h"
 
 #include <chrono>
 #include <cmath>
@@ -13,7 +13,7 @@
 #include <random>
 #include <sstream>
 
-using namespace otmath;
+using namespace mathset;
 
 namespace {
 
@@ -329,7 +329,7 @@ TEST(layout_corpus_smoke)
     if (!fonts()) return;
     const char *files[] = {"errors", "adversarial", "scripts", "realworld", "matrices", "environments", "mhchem"};
     for (const char *f : files) {
-        std::ifstream in(std::string(OTMATH_SOURCE_DIR) + "/tests/corpus/" + f + ".txt");
+        std::ifstream in(std::string(MATHSET_SOURCE_DIR) + "/tests/corpus/" + f + ".txt");
         std::string line;
         while (std::getline(in, line)) {
             if (line.empty() || line[0] == '#') continue;
@@ -377,7 +377,7 @@ TEST(layout_golden_lualatex)
         std::cerr << "  [skip] golden metrics need Latin Modern Math\n";
         return;
     }
-    auto entries = minijson::parseArrayOfObjects(readFile(std::string(OTMATH_SOURCE_DIR) + "/tests/golden/lualatex-metrics.json"));
+    auto entries = minijson::parseArrayOfObjects(readFile(std::string(MATHSET_SOURCE_DIR) + "/tests/golden/lualatex-metrics.json"));
     int total = 0, within = 0;
     const double tol = 0.05;
     for (auto &e : entries) {

@@ -16,7 +16,7 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
 - [x] Layout: lists/spacing, symbols, scripts, limits, fractions, radicals, accents,
       delimiters, \big, x-arrows, braces, arrays/AMS environments, text, colors, boxes,
       cancel, phantoms/smash/laps, \not, \mathchoice, tags
-- [x] SVG writer (FreeType outlines) and `otmath-render` CLI (single formula, corpus mode,
+- [x] SVG writer (FreeType outlines) and `mathset-render` CLI (single formula, corpus mode,
       parse-tree dump)
 - [x] Tests: layout basics, corpus smoke (incl. adversarial), fuzz, golden metrics vs
       LuaLaTeX (583/761 at the end of phase 1). ASan/UBSan clean.
@@ -26,11 +26,11 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
 - [x] x-arrow check: `\xrightarrow{f}` etc. match LuaLaTeX metrics within 0.03em (the arrow is
       `max(natural arrow, label + 14mu)` exactly like amsmath; for short labels LaTeX's arrow is
       the plain one). SVG now uses `xlink:href` for QSvgRenderer compatibility.
-- [x] `otmath_qt` adapter (optional, `-DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.0/gcc_64`): cached
+- [x] `mathset_qt` adapter (optional, `-DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.0/gcc_64`): cached
       QPainterPaths from FreeType outlines, any scale/colour; `tests/qt` draws the whole corpus
       offscreen and matches the SVG pixel-for-pixel. Decision documented (docs/decisions.md 4a).
 - [x] `OutlineCache` public API; `DisplayItem::inheritsColor` (colour-independent layout)
-- [x] `Engine` (include/otmath/engine.h): thread-safe, LRU cache of `shared_ptr<const Formula>`;
+- [x] `Engine` (include/mathset/engine.h): thread-safe, LRU cache of `shared_ptr<const Formula>`;
       TSan-clean test
 - [x] Fonts bundled in `fonts/` (LM Math + LM Roman 10/7/5, sans, mono, GUST license, README)
 - [x] docs/integration.md rewritten: API shape, caching, labels, tags, threads, fonts/licence,
@@ -123,7 +123,7 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
   builds with `-j8`; never feed `adversarial.txt`/`errors.txt` to the oracles.
 - `tools/oracle/showbox.py 'formula' ...` prints LuaTeX's box list — the fastest way to see
   what TeX does (kerns, glue, fonts). `compare.py out/ours tools/oracle/out/lualatex` lists
-  mismatches (render ours first with `otmath-render --corpus tests/corpus --out out/ours`).
+  mismatches (render ours first with `mathset-render --corpus tests/corpus --out out/ours`).
   The oracle output dirs are not committed; the metrics are in `tests/golden/`.
 - When layout improves, raise `kFloor` in `tests/unit/test_layout.cpp`.
 - Beware: in this environment a literal `\\;` typed in a shell command can be rewritten to `\;`;

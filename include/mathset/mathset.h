@@ -1,21 +1,21 @@
-// otmath — LaTeX math typesetting. Main entry point.
+// mathset — LaTeX math typesetting. Main entry point.
 //
-//   auto fonts = otmath::FontSet::load();
-//   otmath::TypesetOptions opt;
+//   auto fonts = mathset::FontSet::load();
+//   mathset::TypesetOptions opt;
 //   opt.display = true;
-//   otmath::Formula f = otmath::typeset(*fonts, "\\frac{a}{b}", opt);
+//   mathset::Formula f = mathset::typeset(*fonts, "\\frac{a}{b}", opt);
 //   // f.list.items: glyphs/rects to paint; f.list.width/height/depth in em.
 #pragma once
 
-#include "otmath/ast.h"
-#include "otmath/display_list.h"
-#include "otmath/fonts.h"
-#include "otmath/parser.h"
+#include "mathset/ast.h"
+#include "mathset/display_list.h"
+#include "mathset/fonts.h"
+#include "mathset/parser.h"
 
 #include <string_view>
 #include <vector>
 
-namespace otmath {
+namespace mathset {
 
 struct TypesetOptions {
     bool display = true;
@@ -54,4 +54,4 @@ Formula typeset(const FontSet &fonts, std::string_view latex, const TypesetOptio
 /// Lays out an already parsed formula.
 Formula layoutParsed(const FontSet &fonts, const ParseResult &parsed, const TypesetOptions &options = {});
 
-}  // namespace otmath
+}  // namespace mathset

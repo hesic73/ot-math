@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 Parser::Parser(std::string_view source, const ParseOptions &options, MacroTable::Impl &macros,
                std::vector<Diagnostic> &diags)
@@ -1058,9 +1058,9 @@ static bool isCompleteImpl(std::string_view latex)
     return braces == 0 && leftRight == 0 && envs.empty();
 }
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex
 
-namespace otmath {
+namespace mathset {
 bool ParseResult::hasErrors() const
 {
     for (const auto &d : diagnostics)
@@ -1070,4 +1070,4 @@ bool ParseResult::hasErrors() const
 
 ParseResult parse(std::string_view latex, const ParseOptions &options) { return tex::parseImpl(latex, options); }
 bool isComplete(std::string_view latex) { return tex::isCompleteImpl(latex); }
-}  // namespace otmath
+}  // namespace mathset

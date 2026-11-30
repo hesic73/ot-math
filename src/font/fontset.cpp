@@ -5,16 +5,18 @@
 #include <algorithm>
 #include <filesystem>
 
-#ifndef OTMATH_DEFAULT_MATH_FONT
-#define OTMATH_DEFAULT_MATH_FONT ""
+#ifndef MATHSET_DEFAULT_MATH_FONT
+#define MATHSET_DEFAULT_MATH_FONT ""
 #endif
 
-namespace otmath {
+namespace mathset {
 
 std::string defaultMathFontPath()
 {
+    if (const char *env = std::getenv("MATHSET_MATH_FONT"); env && *env) return env;
+    // OTMATH_MATH_FONT is the pre-rename name, accepted for one release.
     if (const char *env = std::getenv("OTMATH_MATH_FONT"); env && *env) return env;
-    return OTMATH_DEFAULT_MATH_FONT;
+    return MATHSET_DEFAULT_MATH_FONT;
 }
 
 FontSet::FontSet(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -180,4 +182,4 @@ std::shared_ptr<FontSet> FontSet::load(const FontConfig &config, std::string *er
     return std::shared_ptr<FontSet>(new FontSet(std::move(impl)));
 }
 
-}  // namespace otmath
+}  // namespace mathset

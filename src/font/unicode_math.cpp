@@ -1,6 +1,6 @@
 #include "unicode_math.h"
 
-namespace otmath::font {
+namespace mathset::font {
 
 namespace {
 
@@ -143,4 +143,4 @@ char32_t applyVariant(char32_t cp, MathVariant v)
     return cp;
 }
 
-}  // namespace otmath::font
+}  // namespace mathset::font

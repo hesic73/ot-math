@@ -1,4 +1,4 @@
-#include "otmath/outline.h"
+#include "mathset/outline.h"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -7,7 +7,7 @@
 #include <map>
 #include <mutex>
 
-namespace otmath {
+namespace mathset {
 
 struct OutlineCache::Impl {
     const FontSet &fonts;
@@ -105,4 +105,4 @@ std::shared_ptr<const GlyphOutline> OutlineCache::get(size_t font, uint32_t glyp
     return out;
 }
 
-}  // namespace otmath
+}  // namespace mathset

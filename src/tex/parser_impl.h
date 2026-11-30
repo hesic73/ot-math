@@ -2,7 +2,7 @@
 #pragma once
 
 #include "macros.h"
-#include "otmath/parser.h"
+#include "mathset/parser.h"
 #include "symbols.h"
 
 #include <functional>
@@ -10,7 +10,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 /// Bit set of tokens that end the current math list (without being consumed).
 enum Stop : unsigned {
@@ -152,4 +152,4 @@ private:
     std::vector<std::optional<Infix>> infixStack_;
 };
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

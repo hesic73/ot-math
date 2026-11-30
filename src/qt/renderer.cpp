@@ -1,6 +1,6 @@
-#include "otmath/qt/renderer.h"
+#include "mathset/qt/renderer.h"
 
-#include "otmath/outline.h"
+#include "mathset/outline.h"
 
 #include <QHash>
 #include <QPainter>
@@ -8,7 +8,7 @@
 
 #include <mutex>
 
-namespace otmath::qt {
+namespace mathset::qt {
 
 struct Renderer::Impl {
     explicit Impl(const FontSet &f) : outlines(f) {}
@@ -131,4 +131,4 @@ void Renderer::drawFormula(QPainter &p, const Formula &f, const QPointF &origin,
     }
 }
 
-}  // namespace otmath::qt
+}  // namespace mathset::qt

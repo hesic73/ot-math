@@ -1,4 +1,4 @@
-# Integrating otmath into open-typora
+# Integrating mathset into open-typora
 
 This is the proposed shape of the integration. open-typora is not modified by
 this repo; the open-typora side is done separately.
@@ -17,27 +17,27 @@ bool math::isComplete(const QString &latex);
 ## Proposed mapping
 
 ```cpp
-#include <otmath/engine.h>
-#include <otmath/qt/renderer.h>
+#include <mathset/engine.h>
+#include <mathset/qt/renderer.h>
 
 // Once per process (or per document if you want separate caches):
 std::string err;
-std::shared_ptr<otmath::Engine> engine = otmath::Engine::create(
+std::shared_ptr<mathset::Engine> engine = mathset::Engine::create(
     {.fonts = {.mathFont = appDir + "/fonts/latinmodern-math.otf"}}, &err);   // null => math::available() == false
-otmath::qt::Renderer renderer(engine->fonts());                                 // shares the glyph path cache
+mathset::qt::Renderer renderer(engine->fonts());                                 // shares the glyph path cache
 
 // math::typeset():
-otmath::TypesetOptions opt;
+mathset::TypesetOptions opt;
 opt.display = display;
-std::shared_ptr<const otmath::Formula> f = engine->typeset(latex.toStdString(), opt);
+std::shared_ptr<const mathset::Formula> f = engine->typeset(latex.toStdString(), opt);
 // width/ascent/descent: f->list.width/height/depth * pixelSize (em -> px)
 // draw: renderer.drawFormula(*painter, *f, origin, pixelSize * scale, color);
 ```
 
-| open-typora | otmath |
+| open-typora | mathset |
 |---|---|
 | `available()` | `Engine::create(...) != nullptr` |
-| `isComplete()` | `otmath::isComplete(latex)` (brace/env/`\left` balance, trailing `^`/`_`) |
+| `isComplete()` | `mathset::isComplete(latex)` (brace/env/`\left` balance, trailing `^`/`_`) |
 | `typeset()` | `Engine::typeset()` → `shared_ptr<const Formula>` |
 | `Formula::width/ascent/descent` | `list.width/height/depth × pixelSize` |
 | `Formula::draw(painter, origin, scale)` | `Renderer::drawFormula(painter, formula, origin, pixelSize × scale, color)` |

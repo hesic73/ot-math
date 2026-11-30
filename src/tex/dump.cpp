@@ -1,10 +1,10 @@
 // S-expression dump of the AST, used by unit tests.
-#include "otmath/ast.h"
+#include "mathset/ast.h"
 #include "utf8.h"
 
 #include <cstdio>
 
-namespace otmath {
+namespace mathset {
 
 const char *atomClassName(AtomClass c)
 {
@@ -327,4 +327,4 @@ std::string dump(const Node &node)
     return o;
 }
 
-}  // namespace otmath
+}  // namespace mathset

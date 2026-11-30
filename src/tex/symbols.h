@@ -1,11 +1,11 @@
 // Symbol tables: control sequence -> (code point, atom class) (internal).
 #pragma once
 
-#include "otmath/ast.h"
+#include "mathset/ast.h"
 
 #include <string_view>
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 struct SymbolInfo {
     char32_t cp = 0;
@@ -34,4 +34,4 @@ char32_t delimiterFor(std::string_view commandName, char32_t cp, bool isCommand)
 /// For \not: the precomposed negated relation, or 0.
 char32_t negatedOf(char32_t cp);
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

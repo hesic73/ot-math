@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace otmath::utf8 {
+namespace mathset::utf8 {
 
 /// Decodes one code point at s[i], advancing i. Invalid sequences yield U+FFFD
 /// and advance by one byte, so decoding always terminates.
@@ -69,4 +69,4 @@ inline std::u32string toU32(std::string_view s)
     return out;
 }
 
-}  // namespace otmath::utf8
+}  // namespace mathset::utf8

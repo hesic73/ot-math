@@ -2,8 +2,8 @@
 #pragma once
 
 #include "ot_font.h"
-#include "otmath/ast.h"
-#include "otmath/fonts.h"
+#include "mathset/ast.h"
+#include "mathset/fonts.h"
 
 #include <memory>
 #include <mutex>
@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace otmath {
+namespace mathset {
 
 struct FontSet::Impl {
     struct Entry {
@@ -43,4 +43,4 @@ struct FontSet::Impl {
     int fontFor(char32_t cp, int preferred);
 };
 
-}  // namespace otmath
+}  // namespace mathset

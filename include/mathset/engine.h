@@ -1,14 +1,14 @@
-// otmath — high-level, thread-safe entry point with a result cache.
+// mathset — high-level, thread-safe entry point with a result cache.
 #pragma once
 
-#include "otmath/otmath.h"
+#include "mathset/mathset.h"
 
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
 
-namespace otmath {
+namespace mathset {
 
 /// Owns the fonts and an LRU cache of laid-out formulas. Results are shared,
 /// immutable and size independent (em units): typeset once, draw at any zoom.
@@ -47,4 +47,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace otmath
+}  // namespace mathset

@@ -1,10 +1,10 @@
-#include "otmath/engine.h"
+#include "mathset/engine.h"
 
 #include <list>
 #include <mutex>
 #include <unordered_map>
 
-namespace otmath {
+namespace mathset {
 
 struct Engine::Impl {
     std::shared_ptr<FontSet> fonts;
@@ -63,7 +63,7 @@ std::shared_ptr<const Formula> Engine::typeset(std::string_view latex, const Typ
             return it->second->second;
         }
     }
-    auto result = std::make_shared<const Formula>(otmath::typeset(*impl_->fonts, latex, options));
+    auto result = std::make_shared<const Formula>(mathset::typeset(*impl_->fonts, latex, options));
     if (cacheable) {
         std::lock_guard<std::mutex> lock(impl_->mutex);
         if (!impl_->index.count(key)) {
@@ -91,4 +91,4 @@ size_t Engine::cacheSize() const
     return impl_->lru.size();
 }
 
-}  // namespace otmath
+}  // namespace mathset

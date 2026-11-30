@@ -1,8 +1,8 @@
 {
-  "name": "ot-math-oracle",
+  "name": "mathset-oracle",
   "version": "0.1.0",
   "private": true,
-  "description": "Reference renderers (MathJax, later LuaLaTeX) for the ot-math test corpus",
+  "description": "Reference renderers (MathJax, later LuaLaTeX) for the mathset test corpus",
   "type": "module",
   "scripts": {
     "render": "node render-mathjax.mjs --corpus ../../tests/corpus --out out/mathjax"

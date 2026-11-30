@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LuaLaTeX reference oracle for the ot-math corpus (python3, stdlib only).
+"""LuaLaTeX reference oracle for the mathset corpus (python3, stdlib only).
 
 Corpus mode:
     python3 render-lualatex.py --corpus ../../tests/corpus --out out/lualatex

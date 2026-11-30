@@ -19,7 +19,7 @@ and why it was not taken.
    glyph id). Layout is size- and colour-independent: renderers scale at draw
    time, and items flagged `inheritsColor` take the paint-time colour.
 4a. **Qt draws glyphs as cached `QPainterPath`s from FreeType outlines**
-   (`otmath_qt`), not `QRawFont`/`QGlyphRun` (resolves the former open
+   (`mathset_qt`), not `QRawFont`/`QGlyphRun` (resolves the former open
    question about `.ttc` faces): `QRawFont` cannot pick a face index inside a
    font collection, which breaks CJK fallbacks from fontconfig on Ubuntu;
    paths are exact (Qt output equals the SVG pixel for pixel), transform- and

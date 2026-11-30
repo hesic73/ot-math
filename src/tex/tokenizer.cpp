@@ -1,7 +1,7 @@
 #include "token.h"
 #include "utf8.h"
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 Cat catcodeOf(char32_t cp)
 {
@@ -117,4 +117,4 @@ std::string tokensToString(const std::vector<Token> &tokens)
     return s;
 }
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex

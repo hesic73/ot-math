@@ -1,9 +1,9 @@
-// otmath-render: typeset LaTeX math to SVG.
+// mathset-render: typeset LaTeX math to SVG.
 //
-//   otmath-render [options] 'latex' > out.svg
-//   otmath-render --corpus tests/corpus --out out/ours   (renders every formula + index.json)
-#include "otmath/otmath.h"
-#include "otmath/svg.h"
+//   mathset-render [options] 'latex' > out.svg
+//   mathset-render --corpus tests/corpus --out out/ours   (renders every formula + index.json)
+#include "mathset/mathset.h"
+#include "mathset/svg.h"
 
 #include <chrono>
 #include <cstring>
@@ -16,9 +16,9 @@ namespace fs = std::filesystem;
 
 static void usage()
 {
-    std::cerr << "usage: otmath-render [--inline] [--font PATH] [--px N] [--debug] [--diag] 'latex' > out.svg\n"
-                 "       otmath-render --corpus DIR --out DIR [--filter STEM] [--font PATH]\n"
-                 "       otmath-render --dump 'latex'   (print the parse tree)\n";
+    std::cerr << "usage: mathset-render [--inline] [--font PATH] [--px N] [--debug] [--diag] 'latex' > out.svg\n"
+                 "       mathset-render --corpus DIR --out DIR [--filter STEM] [--font PATH]\n"
+                 "       mathset-render --dump 'latex'   (print the parse tree)\n";
 }
 
 static std::string jsonEscape(const std::string &s)
@@ -43,7 +43,7 @@ static std::string jsonEscape(const std::string &s)
     return o;
 }
 
-static int renderCorpus(const otmath::FontSet &fonts, const std::string &corpus, const std::string &outDir,
+static int renderCorpus(const mathset::FontSet &fonts, const std::string &corpus, const std::string &outDir,
                         const std::string &filter, double px)
 {
     fs::create_directories(outDir);
@@ -72,17 +72,17 @@ static int renderCorpus(const otmath::FontSet &fonts, const std::string &corpus,
             ++n;
             char id[256];
             std::snprintf(id, sizeof id, "%s-%03d", stem.c_str(), n);
-            otmath::TypesetOptions opt;
+            mathset::TypesetOptions opt;
             opt.display = display;
             auto t0 = std::chrono::steady_clock::now();
-            otmath::Formula f = otmath::typeset(fonts, line, opt);
+            mathset::Formula f = mathset::typeset(fonts, line, opt);
             auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-            otmath::SvgOptions so;
+            mathset::SvgOptions so;
             so.pixelsPerEm = px;
-            std::ofstream(fs::path(outDir) / (std::string(id) + ".svg")) << otmath::toSvg(fonts, f, so);
+            std::ofstream(fs::path(outDir) / (std::string(id) + ".svg")) << mathset::toSvg(fonts, f, so);
             std::string err;
             for (const auto &d : f.diagnostics)
-                if (d.severity != otmath::Diagnostic::Severity::Warning) {
+                if (d.severity != mathset::Diagnostic::Severity::Warning) {
                     err = d.message;
                     break;
                 }
@@ -132,18 +132,18 @@ int main(int argc, char **argv)
         } else latex = a;
     }
     if (dumpTree) {
-        otmath::ParseResult r = otmath::parse(latex);
-        std::cout << otmath::dump(*r.root) << "\n";
-        if (r.tag) std::cout << "tag: " << otmath::dump(*r.tag) << "\n";
+        mathset::ParseResult r = mathset::parse(latex);
+        std::cout << mathset::dump(*r.root) << "\n";
+        if (r.tag) std::cout << "tag: " << mathset::dump(*r.tag) << "\n";
         for (const auto &d : r.diagnostics) std::cerr << "diagnostic: " << d.message << "\n";
         return 0;
     }
-    otmath::FontConfig cfg;
+    mathset::FontConfig cfg;
     cfg.mathFont = font;
     std::string error;
-    auto fonts = otmath::FontSet::load(cfg, &error);
+    auto fonts = mathset::FontSet::load(cfg, &error);
     if (!fonts) {
-        std::cerr << "otmath-render: " << error << "\n";
+        std::cerr << "mathset-render: " << error << "\n";
         return 1;
     }
     if (!corpus.empty()) {
@@ -157,13 +157,13 @@ int main(int argc, char **argv)
         usage();
         return 2;
     }
-    otmath::TypesetOptions opt;
+    mathset::TypesetOptions opt;
     opt.display = display;
-    otmath::Formula f = otmath::typeset(*fonts, latex, opt);
-    otmath::SvgOptions so;
+    mathset::Formula f = mathset::typeset(*fonts, latex, opt);
+    mathset::SvgOptions so;
     so.pixelsPerEm = px;
     so.debugBoxes = debug;
-    std::cout << otmath::toSvg(*fonts, f, so);
+    std::cout << mathset::toSvg(*fonts, f, so);
     if (diag) {
         std::cerr << "width " << f.list.width << " height " << f.list.height << " depth " << f.list.depth << " em\n";
         for (const auto &d : f.diagnostics) std::cerr << "diagnostic: " << d.message << "\n";

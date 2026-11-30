@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MathJax reference oracle for the ot-math corpus.
+// MathJax reference oracle for the mathset corpus.
 //
 // Corpus mode:
 //   node render-mathjax.mjs --corpus ../../tests/corpus --out out/mathjax [--filter scripts] [--png]

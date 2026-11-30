@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace otmath::font {
+namespace mathset::font {
 
 class OtFont {
 public:
@@ -86,4 +86,4 @@ private:
     mutable std::unordered_map<uint64_t, uint32_t> sstyCache_;
 };
 
-}  // namespace otmath::font
+}  // namespace mathset::font

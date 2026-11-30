@@ -1,13 +1,13 @@
-// otmath — glyph outlines (via FreeType), for renderers that draw paths.
+// mathset — glyph outlines (via FreeType), for renderers that draw paths.
 #pragma once
 
-#include "otmath/fonts.h"
+#include "mathset/fonts.h"
 
 #include <cstdint>
 #include <memory>
 #include <vector>
 
-namespace otmath {
+namespace mathset {
 
 /// A glyph outline in em units of the font (1.0 = one em at size 1), with the
 /// y axis pointing down like the display list. Draw a DisplayItem glyph by
@@ -37,4 +37,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace otmath
+}  // namespace mathset

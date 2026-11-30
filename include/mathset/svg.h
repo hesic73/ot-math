@@ -1,14 +1,14 @@
-// otmath — SVG output for tests and the CLI.
+// mathset — SVG output for tests and the CLI.
 #pragma once
 
-#include "otmath/display_list.h"
-#include "otmath/fonts.h"
-#include "otmath/otmath.h"
+#include "mathset/display_list.h"
+#include "mathset/fonts.h"
+#include "mathset/mathset.h"
 
 #include <optional>
 #include <string>
 
-namespace otmath {
+namespace mathset {
 
 struct SvgOptions {
     double pixelsPerEm = 40;
@@ -25,4 +25,4 @@ struct SvgOptions {
 /// depend on fonts installed on the viewing machine.
 std::string toSvg(const FontSet &fonts, const Formula &formula, const SvgOptions &options = {});
 
-}  // namespace otmath
+}  // namespace mathset

@@ -1,8 +1,8 @@
 // Qt adapter tests: draws the corpus offscreen and compares a few formulas
 // pixel-wise against the SVG writer (rendered by QSvgRenderer).
-#include "otmath/otmath.h"
-#include "otmath/qt/renderer.h"
-#include "otmath/svg.h"
+#include "mathset/mathset.h"
+#include "mathset/qt/renderer.h"
+#include "mathset/svg.h"
 
 #include <QGuiApplication>
 #include <QImage>
@@ -29,7 +29,7 @@ static int failures = 0;
         }                                                  \
     } while (0)
 
-static QImage drawWithQt(const otmath::qt::Renderer &r, const otmath::Formula &f, double px, double pad, QSize size,
+static QImage drawWithQt(const mathset::qt::Renderer &r, const mathset::Formula &f, double px, double pad, QSize size,
                          const QColor &color = Qt::black)
 {
     QImage img(size, QImage::Format_ARGB32_Premultiplied);
@@ -74,16 +74,16 @@ int main(int argc, char **argv)
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
     std::string err;
-    std::shared_ptr<otmath::FontSet> fonts = otmath::FontSet::load({}, &err);
+    std::shared_ptr<mathset::FontSet> fonts = mathset::FontSet::load({}, &err);
     if (!fonts) {
         std::fprintf(stderr, "[skip] no math font: %s\n", err.c_str());
         return 0;
     }
-    otmath::qt::Renderer renderer(fonts);
+    mathset::qt::Renderer renderer(fonts);
 
     // 1. Every corpus formula draws without crashing, at two scales.
     int drawn = 0;
-    for (const auto &e : fs::directory_iterator(fs::path(OTMATH_SOURCE_DIR) / "tests/corpus")) {
+    for (const auto &e : fs::directory_iterator(fs::path(MATHSET_SOURCE_DIR) / "tests/corpus")) {
         std::ifstream in(e.path());
         std::string line;
         while (std::getline(in, line)) {
@@ -93,9 +93,9 @@ int main(int argc, char **argv)
                 display = false;
                 line = line.substr(8);
             }
-            otmath::TypesetOptions opt;
+            mathset::TypesetOptions opt;
             opt.display = display;
-            otmath::Formula f = otmath::typeset(*fonts, line, opt);
+            mathset::Formula f = mathset::typeset(*fonts, line, opt);
             for (double px : {12.0, 37.5}) {
                 const int w = std::clamp(int((f.list.width + 4) * px), 1, 4000);
                 const int h = std::clamp(int((f.list.height + f.list.depth + 1) * px), 1, 4000);
@@ -114,11 +114,11 @@ int main(int argc, char **argv)
         "\\text{if } x \\in \\mathbb{R} \\cancel{y}",
     };
     for (const char *src : formulas) {
-        otmath::Formula f = otmath::typeset(*fonts, src);
-        otmath::SvgOptions so;
+        mathset::Formula f = mathset::typeset(*fonts, src);
+        mathset::SvgOptions so;
         so.pixelsPerEm = 40;
         so.padding = 0.1;
-        const std::string svg = otmath::toSvg(*fonts, f, so);
+        const std::string svg = mathset::toSvg(*fonts, f, so);
         const QSize size(int(std::ceil((f.list.width + 0.2) * 40)), int(std::ceil((f.list.height + f.list.depth + 0.2) * 40)));
         QImage a = drawWithQt(renderer, f, 40, 0.1, size);
         QImage b = drawSvg(svg, size);
@@ -127,16 +127,20 @@ int main(int argc, char **argv)
         EXPECT(d < 3.0, "'%s': mean grey difference %.2f vs SVG", src, d);
         EXPECT(inkA > 50 && std::abs(inkA - inkB) < 0.05 * inkB + 20, "'%s': ink %ld vs %ld", src, inkA, inkB);
         std::fprintf(stderr, "  %-60s diff %.2f ink %ld/%ld\n", src, d, inkA, inkB);
-        if (qEnvironmentVariableIsSet("OTMATH_QT_DUMP")) {
+        // MATHSET_QT_DUMP; OTMATH_QT_DUMP is accepted for one release.
+        const QString dump = qEnvironmentVariableIsSet("MATHSET_QT_DUMP") ? qEnvironmentVariable("MATHSET_QT_DUMP")
+                             : qEnvironmentVariableIsSet("OTMATH_QT_DUMP") ? qEnvironmentVariable("OTMATH_QT_DUMP")
+                                                                           : QString();
+        if (!dump.isEmpty()) {
             static int n = 0;
-            a.save(QString("%1/qt-%2.png").arg(qEnvironmentVariable("OTMATH_QT_DUMP")).arg(n));
-            b.save(QString("%1/svg-%2.png").arg(qEnvironmentVariable("OTMATH_QT_DUMP")).arg(n++));
+            a.save(QString("%1/qt-%2.png").arg(dump).arg(n));
+            b.save(QString("%1/svg-%2.png").arg(dump).arg(n++));
         }
     }
 
     // 3. Scale independence: the same layout at 2x is the 1x drawing scaled.
     {
-        otmath::Formula f = otmath::typeset(*fonts, "\\int_0^1 x\\,dx");
+        mathset::Formula f = mathset::typeset(*fonts, "\\int_0^1 x\\,dx");
         const QSize s1(int((f.list.width + 0.2) * 30), int((f.list.height + f.list.depth + 0.2) * 30));
         QImage small = drawWithQt(renderer, f, 30, 0.1, s1);
         QImage big = drawWithQt(renderer, f, 60, 0.1, s1 * 2).scaled(s1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
@@ -147,7 +151,7 @@ int main(int argc, char **argv)
     // 4. Colour: default-coloured items take the paint-time colour, explicit
     //    \color stays.
     {
-        otmath::Formula f = otmath::typeset(*fonts, "x\\color{#00ff00}{y}");
+        mathset::Formula f = mathset::typeset(*fonts, "x\\color{#00ff00}{y}");
         const QSize s(int((f.list.width + 0.2) * 40), int((f.list.height + f.list.depth + 0.2) * 40));
         QImage img = drawWithQt(renderer, f, 40, 0.1, s, QColor(255, 0, 0));
         long red = 0, green = 0;
@@ -162,7 +166,7 @@ int main(int argc, char **argv)
 
     // 5. Error colour is chosen at draw time, without re-typesetting.
     {
-        otmath::Formula f = otmath::typeset(*fonts, "a\\undefinedmacro b");
+        mathset::Formula f = mathset::typeset(*fonts, "a\\undefinedmacro b");
         bool flagged = false;
         for (const auto &it : f.list.items)
             if (it.usesErrorColor) flagged = true;

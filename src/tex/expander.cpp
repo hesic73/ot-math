@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace otmath {
+namespace mathset {
 
 MacroTable::MacroTable() : impl_(std::make_unique<Impl>()) {}
 MacroTable::~MacroTable() = default;
@@ -32,9 +32,9 @@ void MacroTable::clear()
     impl_->envs.clear();
 }
 
-}  // namespace otmath
+}  // namespace mathset
 
-namespace otmath::tex {
+namespace mathset::tex {
 
 bool markParameters(std::vector<Token> &body, int numParams)
 {
@@ -708,4 +708,4 @@ bool Expander::expandMacro(const Token &cmd, const MacroDef &def)
     return true;
 }
 
-}  // namespace otmath::tex
+}  // namespace mathset::tex
