@@ -2,6 +2,8 @@
 // boxes (Appendix G rules 9-12, 15, 19 with OpenType MATH parameters).
 #include "layout.h"
 
+#include "font/unicode_math.h"
+
 #include "tex/utf8.h"
 
 #include <algorithm>
@@ -19,7 +21,19 @@ BoxPtr Layouter::stretch(uint32_t glyph, double target, bool horizontal, double 
     // the next (possibly much wider) pre-built variant.
     if (exact && horizontal && target > mf_.advance(glyph) * s) {
         double ic = 0;
-        if (!mf_.assembly(glyph, true, &ic).empty()) return assemble(glyph, target, true, s, italicOut);
+        auto parts = mf_.assembly(glyph, true, &ic);
+        if (!parts.empty()) {
+            // Only when the assembly can be that small; otherwise a variant.
+            double minSize = 0;
+            int count = 0;
+            for (const auto &p : parts)
+                if (!p.extender) {
+                    minSize += p.fullAdvance;
+                    ++count;
+                }
+            minSize = (minSize - std::max(0, count - 1) * mf_.minConnectorOverlap(true)) * s;
+            if (target >= minSize) return assemble(glyph, target, true, s, italicOut);
+        }
     }
     // 1. Pre-built size variants.
     auto vars = mf_.variants(glyph, horizontal);
@@ -329,7 +343,13 @@ BoxPtr Layouter::accent(const AccentNode &n, Style style)
     }
     if (bn && bn->kind == NodeKind::Symbol) {
         auto sym = static_cast<const SymbolNode *>(bn);
-        base = symbol(*sym, style.cramp(), true);
+        if (!n.under && (sym->cp == 'i' || sym->cp == 'j')) {
+            // Dotless forms under top accents (the 'dtls' idea).
+            const char32_t dotless = sym->cp == 'i' ? 0x131 : 0x237;
+            base = charBox(font::applyVariant(dotless, sym->variant), style.cramp());
+        } else {
+            base = symbol(*sym, style.cramp(), true);
+        }
     } else {
         base = layoutArg(bn, style.cramp());
     }
