@@ -69,6 +69,8 @@ public:
     BoxPtr leftRight(const LeftRightNode &n, Style style);
     BoxPtr bigDelim(const BigDelimNode &n, Style style);
     BoxPtr extArrow(const ExtArrowNode &n, Style style);
+    /// amscd @VVV / @AAA: labels take width and the arrow stays centred.
+    BoxPtr cdVerticalArrow(const MathListNode &n, Style style);
     BoxPtr array(const ArrayNode &n, Style style);
     BoxPtr text(const TextNode &n, Style style);
     /// `errorColor` marks the run so renderers can recolour it at paint time.

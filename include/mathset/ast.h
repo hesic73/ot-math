@@ -138,6 +138,10 @@ struct MathListNode : Node {
     bool transparent = false;
     /// \cramped: lay this list out in the cramped variant of the current style.
     bool cramped = false;
+    /// amscd vertical arrow. `items` are the left label, the arrow, and the
+    /// right label (any may be empty). Layout gives the labels width instead
+    /// of \llap/\rlap, and balances the two sides so the arrow stays centred.
+    bool cdVArrow = false;
 };
 
 /// A single character in math: letter, digit, operator, relation, ...
@@ -450,8 +454,6 @@ struct LapNode : Node {
     LapNode() : Node(Kind) {}
     NodePtr body;
     int align = 0;  ///< -1 llap, 0 clap, 1 rlap
-    /// amscd vertical-arrow labels: centre the (zero-width) label on the axis.
-    bool centerOnAxis = false;
 };
 
 /// \boxed, \fbox, \colorbox, \fcolorbox.

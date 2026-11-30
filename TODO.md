@@ -92,8 +92,12 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
 - [x] mathtools: `\cramped`, `\splitfrac`/`\splitdfrac`, `\adjustlimits`, `multlined`,
       `\mathmakebox`, `cases*`/`dcases*` (text second column). Still open: `\shortintertext`
 - [x] amscd `CD` (`@>>>`, `@<<<`, `@VVV`, `@AAA`, `@=`, `@|`, labels). The
-      LuaLaTeX oracle (unicode-math) measures this differently from amscd.sty;
-      the box matches a plain amscd showbox (about 5.61 × 3.26 × 2.76 em).
+      LuaLaTeX oracle (unicode-math) measures this differently from amscd.sty
+      (unicode-math leaves `@` inactive, so the oracle box is not amscd).
+      Plain amscd puts vertical labels in `\llap`/`\rlap`, which paints `g`
+      about 3.6pt left of the formula box. mathset gives those labels their
+      width and the same width on the other side of the arrow, so the arrow
+      stays centred on the entry and every label lies inside the box.
 - [x] `\ketbra` / `\Ketbra` (MathJax braket; braket.sty has no `\ketbra`).
       `\lmoustache` / `\rmoustache` stretch from the brace assembly (Latin
       Modern Math has no U+23B0/U+23B1).

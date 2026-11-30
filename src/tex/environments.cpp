@@ -332,16 +332,15 @@ static NodePtr cdHArrow(Parser &p, char32_t dir, NodePtr above, NodePtr below, S
 
 static NodePtr cdVArrow(Parser &p, char32_t dir, NodePtr leftLab, NodePtr rightLab, SourceSpan span)
 {
+    // Left label, arrow, right label. Layout (not \llap/\rlap) gives the
+    // labels width; see Layouter::cdVerticalArrow.
     auto list = p.make<MathListNode>(span);
-    auto lap = [&](NodePtr lab, int align) {
-        if (!lab) return;
-        auto l = p.make<LapNode>(span);
-        l->align = align;
-        l->centerOnAxis = true;
-        l->body = std::move(lab);
-        list->items.push_back(std::move(l));
+    list->cdVArrow = true;
+    auto slot = [&](NodePtr n) {
+        if (!n) n = p.make<MathListNode>(span);
+        list->items.push_back(std::move(n));
     };
-    lap(std::move(leftLab), -1);
+    slot(std::move(leftLab));
     if (dir != '.') {
         auto b = p.make<BigDelimNode>(span);
         b->size = 2;  // \Big
@@ -353,8 +352,10 @@ static NodePtr cdVArrow(Parser &p, char32_t dir, NodePtr leftLab, NodePtr rightL
             b->cls = AtomClass::Rel;
         }
         list->items.push_back(std::move(b));
+    } else {
+        list->items.push_back(p.make<MathListNode>(span));
     }
-    lap(std::move(rightLab), 1);
+    slot(std::move(rightLab));
     return list;
 }
 

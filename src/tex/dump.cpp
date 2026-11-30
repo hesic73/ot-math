@@ -84,8 +84,8 @@ void dumpTo(std::string &o, const Node *n)
     switch (n->kind) {
     case NodeKind::MathList: {
         auto *l = static_cast<const MathListNode *>(n);
-        o += l->transparent ? "[~" : "[";
-        bool first = !l->transparent;
+        o += l->cdVArrow ? "[cd" : l->transparent ? "[~" : "[";
+        bool first = !l->transparent && !l->cdVArrow;
         for (const auto &it : l->items) {
             if (!first) o += ' ';
             first = false;

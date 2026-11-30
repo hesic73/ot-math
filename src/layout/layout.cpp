@@ -271,9 +271,45 @@ BoxPtr Layouter::layoutSeq(const std::vector<const Node *> &items, Style style)
 BoxPtr Layouter::layoutArg(const Node *node, Style style)
 {
     if (!node) return makeEmpty();
-    if (auto *l = node->as<MathListNode>()) return layoutList(*l, l->cramped ? style.cramp() : style);
+    if (auto *l = node->as<MathListNode>()) {
+        if (l->cdVArrow) return cdVerticalArrow(*l, style);
+        return layoutList(*l, l->cramped ? style.cramp() : style);
+    }
     if (auto *s = node->as<SymbolNode>()) return symbol(*s, style, true);
     return layoutNode(*node, style);
+}
+
+BoxPtr Layouter::cdVerticalArrow(const MathListNode &n, Style style)
+{
+    // amscd.sty builds @VgVV as \llap{label}\Big\downarrow\rlap{label}. The
+    // laps have no width, so a label wider than the slack in the column is
+    // painted outside the alignment (showbox of the sample puts g at about
+    // -3.6pt). Renderers that clip to the formula box then cut it off.
+    // The labels are real boxes here. The shorter side is padded to the
+    // longer one so the arrow stays in the centre of the entry, which is
+    // what amscd's \hfill column does to the (zero-width-label) arrow.
+    auto piece = [&](size_t i) -> BoxPtr {
+        if (i >= n.items.size() || !n.items[i]) return makeEmpty();
+        BoxPtr b = layoutArg(n.items[i].get(), style);
+        return b ? b : makeEmpty();
+    };
+    BoxPtr left = piece(0);
+    BoxPtr arrow = piece(1);
+    BoxPtr right = piece(2);
+    auto onAxis = [&](BoxPtr b) -> BoxPtr {
+        // \vcenter: the label's centre sits on the math axis, like the arrow.
+        if (b->width == 0 && b->height == 0 && b->depth == 0) return b;
+        const double dy = (b->height - b->depth) / 2 - axis(style);
+        return shift(std::move(b), dy);
+    };
+    left = onAxis(std::move(left));
+    right = onAxis(std::move(right));
+    const double side = std::max(left->width, right->width);
+    BoxBuilder bb;
+    bb.add(side - left->width, 0, left);
+    bb.add(side, 0, arrow);
+    bb.add(side + arrow->width, 0, right);
+    return bb.finish(side + arrow->width + side);
 }
 
 BoxPtr Layouter::layoutNode(const Node &node, Style style)
@@ -283,6 +319,7 @@ BoxPtr Layouter::layoutNode(const Node &node, Style style)
     switch (node.kind) {
     case NodeKind::MathList: {
         auto &m = static_cast<const MathListNode &>(node);
+        if (m.cdVArrow) return cdVerticalArrow(m, style);
         return layoutList(m, m.cramped ? style.cramp() : style);
     }
     case NodeKind::Symbol: return symbol(static_cast<const SymbolNode &>(node), style, true);
@@ -331,11 +368,7 @@ BoxPtr Layouter::layoutNode(const Node &node, Style style)
     case NodeKind::Lap: {
         auto &l = static_cast<const LapNode &>(node);
         BoxPtr b = layoutArg(l.body.get(), style);
-        if (l.centerOnAxis) {
-            // amscd labels sit on the math axis, beside a \Big arrow.
-            const double dy = (b->height - b->depth) / 2 - axis(style);
-            b = shift(b, dy);
-        }
+        // Zero width on purpose: \llap/\rlap/\clap ink hangs out of the box.
         const double dx = l.align < 0 ? -b->width : l.align == 0 ? -b->width / 2 : 0;
         return resized(b, 0, b->height, b->depth, dx);
     }
