@@ -48,6 +48,14 @@ add_library(otmath
   src/tex/environments.cpp
   src/tex/color.cpp
   src/tex/dump.cpp
+  src/font/ot_font.cpp
+  src/font/fontset.cpp
+  src/font/unicode_math.cpp
+  src/layout/box.cpp
+  src/layout/layout.cpp
+  src/layout/layout_parts.cpp
+  src/layout/typeset.cpp
+  src/output/svg.cpp
 )
 target_include_directories(otmath
   PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -55,6 +63,11 @@ target_include_directories(otmath
 target_compile_options(otmath PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-trigraphs)
 target_link_libraries(otmath PRIVATE PkgConfig::HARFBUZZ PkgConfig::FREETYPE PkgConfig::FONTCONFIG)
 target_compile_definitions(otmath PRIVATE OTMATH_DEFAULT_MATH_FONT="${OTMATH_DEFAULT_MATH_FONT}")
+
+if(OTMATH_BUILD_TOOLS)
+  add_executable(otmath-render tools/render/main.cpp)
+  target_link_libraries(otmath-render PRIVATE otmath)
+endif()
 
 if(OTMATH_BUILD_TESTS)
   enable_testing()

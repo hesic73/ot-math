@@ -1,4 +1,4 @@
 /build*/
-/out/
 .cache/
 compile_commands.json
+/out/
