@@ -65,6 +65,21 @@ target_compile_options(otmath PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-t
 target_link_libraries(otmath PRIVATE PkgConfig::HARFBUZZ PkgConfig::FREETYPE PkgConfig::FONTCONFIG)
 target_compile_definitions(otmath PRIVATE OTMATH_DEFAULT_MATH_FONT="${OTMATH_DEFAULT_MATH_FONT}")
 
+# Optional Qt adapter (QPainter drawing). Point CMAKE_PREFIX_PATH at a Qt 6
+# installation, e.g. -DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.0/gcc_64.
+option(OTMATH_QT "Build the Qt adapter if Qt 6 is found" ON)
+if(OTMATH_QT)
+  find_package(Qt6 COMPONENTS Gui QUIET)
+endif()
+if(Qt6Gui_FOUND)
+  message(STATUS "otmath: building otmath_qt (Qt ${Qt6Gui_VERSION})")
+  add_library(otmath_qt src/qt/renderer.cpp)
+  target_link_libraries(otmath_qt PUBLIC otmath Qt6::Gui)
+  target_compile_options(otmath_qt PRIVATE -Wall -Wextra)
+else()
+  message(STATUS "otmath: Qt 6 not found, otmath_qt disabled")
+endif()
+
 if(OTMATH_BUILD_TOOLS)
   add_executable(otmath-render tools/render/main.cpp)
   target_link_libraries(otmath-render PRIVATE otmath)
