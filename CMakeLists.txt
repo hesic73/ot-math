@@ -45,6 +45,7 @@ add_library(otmath
   src/tex/symbols.cpp
   src/tex/parser.cpp
   src/tex/functions.cpp
+  src/tex/mhchem.cpp
   src/tex/environments.cpp
   src/tex/color.cpp
   src/tex/dump.cpp

@@ -86,9 +86,10 @@ opt.resolveLabel = [&map](std::string_view l) -> std::optional<std::string> {
 ```
 
 with a context number that changes when the map changes. Unresolved labels
-render as `???` (MathJax) and produce a warning diagnostic. Automatic
-numbering of untagged equations is not implemented (MathJax's default is no
-numbering too); open-typora can emulate it by inserting `\tag{n}`.
+render as `???` (MathJax) and produce a warning diagnostic. Automatic numbering of untagged equations is not implemented yet (MathJax's
+default is no numbering either); open-typora can emulate it by inserting
+`\tag{n}`. `\ce` and `\pu` typeset a common mhchem subset (formulas, charges,
+isotopes, reaction arrows, states, bonds, units) with no extra API.
 
 ### Tags
 

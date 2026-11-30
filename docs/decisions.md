@@ -92,7 +92,13 @@ reading of Appendix G, we followed LuaTeX:
     brackets are stacked with a 0.1 em gap measured on the glyph ink.
 21. **`\big`…`\Bigg`** follow amsmath: `\left d \vcenter to X{} \right.`
     with X = 1.2 em × {1, 1.5, 2, 2.5}, sized by rule 19.
-22. **x-arrows** follow amsmath `\ext@arrow`: labels as limits of the arrow.
+22. **mhchem** is a translator to TeX (`src/tex/mhchem.cpp`), not a second
+    layout path. It covers the common `\ce`/`\pu` subset and emits the same
+    subscript construction mhchem uses (`\vphantom{A}_{\smash[t]{…}}`).
+    Reaction arrows are `\mharrow`, a 2em `\ext@arrow`, because mhchem.sty
+    stretches `\arrowfill@` to 2em rather than using `\longrightarrow`.
+
+22b. **x-arrows** follow amsmath `\ext@arrow`: labels as limits of the arrow.
     The pad is not always 14mu. Each command passes its own left/right mu
     (`\xrightarrow` 5+9, `\xLeftrightarrow` 5+5, extpfeil `\xtwoheadrightarrow`
     40+0, `\xmapsto` 9+9) and the arrow is never narrower than that command's

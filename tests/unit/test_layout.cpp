@@ -111,6 +111,55 @@ TEST(layout_extensible_arrow_metrics)
     CHECK(std::abs(ts("\\xtofrom{}").list.width - 1.556) <= 0.05);
 }
 
+// mhchem subset against the LuaLaTeX oracle (mhchem.sty + unicode-math).
+TEST(layout_mhchem)
+{
+    if (!fonts()) return;
+    struct Case {
+        const char *tex;
+        bool display;
+        double w, h, d;
+    };
+    const Case cases[] = {
+        {"\\ce{H2O}", true, 1.982, 0.705, 0.247},
+        {"\\ce{CO2 + C -> 2 CO}", true, 8.621, 0.705, 0.247},
+        {"\\ce{A + B -> C}", true, 5.958, 0.716, 0.083},
+        {"\\ce{A <=> B}", true, 4.014, 0.716, 0.098},
+        {"\\ce{A <- B}", true, 4.014, 0.716, 0.010},
+        {"\\ce{SO4^2- + Ba^2+ -> BaSO4 v}", true, 12.602, 0.898, 0.247},
+        {"\\ce{^{227}_{90}Th+}", true, 3.130, 0.906, 0.261},
+        {"\\ce{2H2 + O2 -> 2H2O}", true, 9.530, 0.705, 0.247},
+        {"\\ce{Fe(CN)6^3-}", true, 4.717, 0.898, 0.261},
+        {"\\ce{CH3-CH2-OH}", true, 6.937, 0.705, 0.261},
+        {"\\ce{H+ + OH- <=>> H2O}", true, 9.239, 0.841, 0.247},
+        {"\\ce{NaCl(aq) ->[\\Delta] Na+ + Cl-}", true, 11.371, 1.209, 0.248},
+        {"\\ce{x Na(NH4)HPO4 ->[\\Delta] (NaPO3)_x + x NH3 ^ + x H2O}", true, 23.083, 1.209, 0.261},
+        {"\\ce{H2SO4}", false, 2.993, 0.705, 0.247},
+        {"\\ce{Hg^2+ ->[I-] HgI2 ->[I-] [Hg^{II}I4]^2-}", true, 13.701, 1.188, 0.250},
+    };
+    for (const Case &c : cases) {
+        Formula f = ts(c.tex, c.display);
+        const double dw = std::abs(f.list.width - c.w);
+        const double dh = std::abs(f.list.height - c.h);
+        const double dd = std::abs(f.list.depth - c.d);
+        if (dw > 0.05 || dh > 0.05 || dd > 0.05 || f.hasErrors()) {
+            std::cerr << "  ce " << c.tex << " got " << f.list.width << " x " << f.list.height << "+" << f.list.depth
+                      << " want " << c.w << " x " << c.h << "+" << c.d << "\n";
+            for (const auto &d : f.diagnostics) std::cerr << "    " << d.message << "\n";
+        }
+        CHECK(!f.hasErrors());
+        CHECK(dw <= 0.05 && dh <= 0.05 && dd <= 0.05);
+    }
+    // \pu is MathJax-only (mhchem.sty has no \pu). Check it typesets and the
+    // number/unit structure has a sensible width.
+    Formula pu = ts("\\pu{123 kJ/mol}");
+    CHECK(!pu.hasErrors());
+    CHECK(pu.list.width > 3.0 && pu.list.width < 6.0);
+    Formula pu2 = ts("\\pu{1.2e3 kg m^-3}");
+    CHECK(!pu2.hasErrors());
+    CHECK(pu2.list.width > 3.0);
+}
+
 TEST(layout_delimiters_grow)
 {
     if (!fonts()) return;
@@ -238,7 +287,7 @@ TEST(layout_golden_lualatex)
         if (dw <= tol && dh <= tol && dd <= tol) ++within;
     }
     std::cerr << "  golden (lualatex): " << within << "/" << total << " within " << tol << "em\n";
-    constexpr int kFloor = 650;
+    constexpr int kFloor = 668;
     CHECK(within >= kFloor);
 }
 

@@ -38,6 +38,10 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
 
 std::optional<Color> parseColorSpec(const std::string &model, const std::string &spec);
 
+/// Translates an mhchem argument to TeX our parser already understands.
+/// `physicalUnits` selects \pu (numbers and units) over \ce (formulas).
+std::string mhchemToTex(std::string_view input, bool physicalUnits);
+
 class Parser {
 public:
     Parser(std::string_view source, const ParseOptions &options, MacroTable::Impl &macros,

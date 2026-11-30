@@ -266,6 +266,7 @@ enum class ExtArrowBuild : uint8_t {
     HookRight,   ///< \xhookrightarrow
     HookLeft,    ///< \xhookleftarrow
     Equals,      ///< \xlongequal
+    Harpoons,    ///< stacked \rightleftharpoons, each stretched (mhchem <=>)
 };
 
 /// Extensible arrows with material above/below: \xrightarrow[below]{above}.
@@ -285,6 +286,9 @@ struct ExtArrowNode : Node {
     /// when the user argument is empty, which forces a limit box.
     int spacesBefore = 0;
     int spacesAfter = 0;
+    /// Extra minimum width in em of the display font (0 = arrowfill only).
+    /// mhchem reaction arrows are 2em even when the label is empty.
+    double minWidthEm = 0;
     AtomClass atomClass() const override { return AtomClass::Rel; }
 };
 

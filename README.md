@@ -29,10 +29,11 @@ table, shaping), FreeType (outlines, SVG writer only) and fontconfig
   assemblies, extensible arrows, over/under braces, arrays and all AMS
   alignment environments with rules, colors, boxes, cancel, phantoms,
   `\text` with HarfBuzz shaping and fontconfig fallback, `\tag`.
-* 657 of 761 comparable corpus formulas match LuaLaTeX's box metrics within
+* 673 of 761 comparable corpus formulas match LuaLaTeX's box metrics within
   0.05 em (see `tests/golden`, `tools/oracle/compare.py`).
 * Optional Qt adapter (`otmath_qt`) and a cached, thread-safe `Engine`.
-* Not yet: mhchem (`\ce` renders as an error node), amscd, a few mathtools
+* mhchem: a common subset of `\ce` and `\pu` (formulas, charges, isotopes,
+  reaction arrows, states, bonds, units). Not yet: amscd, a few mathtools
   commands. See [TODO.md](TODO.md).
 
 ## Build

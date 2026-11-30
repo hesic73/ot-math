@@ -534,6 +534,7 @@ BoxPtr Layouter::extArrow(const ExtArrowNode &n, Style style)
     case ExtArrowBuild::Both: minW = adv(0x2190) + adv(0x2192) - shrink; break;
     case ExtArrowBuild::BothDouble: minW = adv(0x21D0) + adv(0x21D2) - shrink; break;
     case ExtArrowBuild::Equals: minW = equalsW + equalsW - shrink; break;
+    case ExtArrowBuild::Harpoons: break;
     case ExtArrowBuild::HookRight:
     case ExtArrowBuild::HookLeft:
         // \lhook/\rhook are 5mu wide in cmsy and \joinrel is −3mu.
@@ -547,6 +548,7 @@ BoxPtr Layouter::extArrow(const ExtArrowNode &n, Style style)
         minW = adv(U'7') + relbar + adv(0x2192) - shrink;
         break;
     }
+    if (n.minWidthEm > 0) minW = std::max(minW, n.minWidthEm * s);
 
     auto nonEmpty = [](const Node *x) {
         if (!x) return false;
@@ -593,7 +595,21 @@ BoxPtr Layouter::extArrow(const ExtArrowNode &n, Style style)
     const double target = std::max(minW, std::max(overW, underW));
 
     BoxPtr arrow;
-    if (n.build == ExtArrowBuild::Mapsto) {
+    if (n.build == ExtArrowBuild::Harpoons) {
+        // mhchem <=> : a 2em \rightharpoonup over a \leftharpoondown, each
+        // shifted by 0.22ex (0.0948em for Latin Modern's x-height).
+        const bool leftOnTop = n.arrow == 0x21CB;
+        const char32_t upCp = leftOnTop ? 0x21BC : 0x21C0;
+        const char32_t dnCp = leftOnTop ? 0x21C1 : 0x21BD;
+        BoxPtr up = horizontalStretch(upCp, target, arrowStyle);
+        BoxPtr dn = horizontalStretch(dnCp, target, arrowStyle);
+        const double sh = 0.0948 * s;
+        const double aw = std::max(target, std::max(up->width, dn->width));
+        BoxBuilder hb;
+        hb.add((aw - up->width) / 2, -sh, up);
+        hb.add((aw - dn->width) / 2, sh, dn);
+        arrow = hb.finish(aw);
+    } else if (n.build == ExtArrowBuild::Mapsto) {
         // Draw a vertical bar in the mapstochar slot instead of U+0037: the
         // oracle's box has the digit's metrics, a real ↦ should not show a "7".
         BoxPtr slot = charBox(U'7', arrowStyle, false);

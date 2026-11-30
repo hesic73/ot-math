@@ -256,7 +256,9 @@ TEST(parser_errors_recover)
     CHECK_EQ(p("\\sqrt"), "[(sqrt (error \"\"))]");
     CHECK(!ok("\\end{matrix}"));
     CHECK(!ok("#"));
-    CHECK(!ok("\\ce{H2O}"));
+    CHECK(ok("\\ce{H2O}"));
+    CHECK(ok("\\pu{1.2e3 kg}"));
+    CHECK(ok("\\ce{H2O + CO2 -> H2CO3}"));
 }
 
 TEST(parser_limits)

@@ -962,18 +962,52 @@ Fn buildFunctions()
     f["set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{\\,", "\\,\\}", false, 1, "\\mid "); };
     f["Set"] = [braket](Parser &p, const Token &c) { return braket(p, c, "\\{", "\\}", true, 1, "\\;\\middle\\vert\\;", "\\:"); };
 
-    // ---- not yet supported packages: explicit, non-crashing errors ----
-    for (const char *n : {"ce", "pu"}) {
-        f[n] = [](Parser &p, const Token &c) -> NodePtr {
-            auto raw = p.ex().readArgumentRaw();
-            std::string src = "\\" + c.name + "{" + (raw ? tokensToString(*raw) : "") + "}";
-            auto e = p.make<ErrorNode>(c.span);
-            e->message = "mhchem (\\" + c.name + ") is not supported yet";
-            e->source = src;
-            p.diag(Diagnostic::Severity::Error, e->message, c.span);
-            return e;
-        };
-    }
+    // mhchem reaction arrows are 2em \arrowfill constructions, not the long
+    // Unicode arrow. \mharrow{->}[below]{above} is what \ce expands to.
+    f["mharrow"] = [](Parser &p, const Token &c) -> NodePtr {
+        const std::string kind = p.parseStringArg(c).value_or("->");
+        auto n = p.make<ExtArrowNode>(c.span);
+        n->minWidthEm = 2;
+        n->padLeftMu = 5;
+        n->padRightMu = 9;
+        if (kind == "<-") {
+            n->arrow = 0x2190;
+            n->padLeftMu = 9;
+            n->padRightMu = 5;
+        } else if (kind == "<->") {
+            n->arrow = 0x2194;
+            n->build = ExtArrowBuild::Both;
+            n->padLeftMu = 9;
+            n->padRightMu = 5;
+        } else if (kind == "<=>" || kind == "<=>>") {
+            n->arrow = 0x21CC;
+            n->build = ExtArrowBuild::Harpoons;
+        } else if (kind == "<<=>") {
+            n->arrow = 0x21CB;
+            n->build = ExtArrowBuild::Harpoons;
+            n->padLeftMu = 9;
+            n->padRightMu = 5;
+        } else {
+            n->arrow = 0x2192;
+        }
+        n->under = p.parseOptArg();
+        n->over = p.parseArg(c);
+        return n;
+    };
+    auto chem = [](Parser &p, const Token &c, bool pu) -> NodePtr {
+        auto raw = p.ex().readArgumentRaw();
+        std::string arg;
+        if (raw)
+            for (const Token &t : *raw) arg += t.text();
+        const std::string tex = mhchemToTex(arg, pu);
+        std::vector<Token> toks = tokenize(tex);
+        for (Token &t : toks)
+            if (t.span.begin == 0 && t.span.end == 0) t.span = c.span;
+        p.ex().pushTokens(toks);
+        return p.parseNucleus();
+    };
+    f["ce"] = [chem](Parser &p, const Token &c) { return chem(p, c, false); };
+    f["pu"] = [chem](Parser &p, const Token &c) { return chem(p, c, true); };
 
     return f;
 }
