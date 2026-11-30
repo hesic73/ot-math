@@ -86,9 +86,9 @@ const std::unordered_map<std::string, MacroDef> &builtinMacros()
     static const std::unordered_map<std::string, MacroDef> table = [] {
         std::unordered_map<std::string, MacroDef> m;
         auto def = [&](const char *name, int params, const char *body) { m[name] = makeMacro(params, body); };
-        def("iff", 0, "\;\\Longleftrightarrow\;");
-        def("implies", 0, "\;\\Longrightarrow\;");
-        def("impliedby", 0, "\;\\Longleftarrow\;");
+        def("iff", 0, "\\;\\Longleftrightarrow\\;");
+        def("implies", 0, "\\;\\Longrightarrow\\;");
+        def("impliedby", 0, "\\;\\Longleftarrow\\;");
         def("bmod", 0, "\\mathbin{\\mkern1mu\\mathrm{mod}\\mkern1mu}");
         def("pod", 1, "\\mathchoice{\\mkern18mu}{\\mkern8mu}{\\mkern8mu}{\\mkern8mu}(#1)");
         def("pmod", 1, "\\pod{\\mathrm{mod}\\mkern6mu #1}");
@@ -109,7 +109,7 @@ const std::unordered_map<std::string, MacroDef> &builtinMacros()
         def("gt", 0, ">");
         def("thinspace", 0, "\\,");
         def("medspace", 0, "\\:");
-        def("thickspace", 0, "\;");
+        def("thickspace", 0, "\\;");
         def("negthinspace", 0, "\\!");
         def("negmedspace", 0, "\\mkern-4mu");
         def("negthickspace", 0, "\\mkern-5mu");

@@ -1,0 +1,62 @@
+cmake_minimum_required(VERSION 3.24)
+project(otmath VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "" FORCE)
+endif()
+
+option(OTMATH_BUILD_TESTS "Build unit tests" ON)
+option(OTMATH_BUILD_TOOLS "Build command line tools" ON)
+option(OTMATH_SANITIZE "Build with ASan/UBSan" OFF)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(HARFBUZZ REQUIRED IMPORTED_TARGET harfbuzz)
+pkg_check_modules(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
+pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
+
+if(OTMATH_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+# Default font: the bundled copy if present, else the TeX Live one.
+set(OTMATH_DEFAULT_MATH_FONT "" CACHE FILEPATH "Default OpenType math font")
+if(NOT OTMATH_DEFAULT_MATH_FONT)
+  foreach(candidate
+      "${CMAKE_CURRENT_SOURCE_DIR}/fonts/latinmodern-math.otf"
+      "/usr/share/texmf/fonts/opentype/public/lm-math/latinmodern-math.otf"
+      "/usr/share/texlive/texmf-dist/fonts/opentype/public/lm-math/latinmodern-math.otf")
+    if(EXISTS "${candidate}")
+      set(OTMATH_DEFAULT_MATH_FONT "${candidate}")
+      break()
+    endif()
+  endforeach()
+endif()
+message(STATUS "otmath default math font: ${OTMATH_DEFAULT_MATH_FONT}")
+
+add_library(otmath
+  src/tex/tokenizer.cpp
+  src/tex/expander.cpp
+  src/tex/symbols.cpp
+  src/tex/parser.cpp
+  src/tex/functions.cpp
+  src/tex/environments.cpp
+  src/tex/color.cpp
+  src/tex/dump.cpp
+)
+target_include_directories(otmath
+  PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(otmath PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-trigraphs)
+target_link_libraries(otmath PRIVATE PkgConfig::HARFBUZZ PkgConfig::FREETYPE PkgConfig::FONTCONFIG)
+target_compile_definitions(otmath PRIVATE OTMATH_DEFAULT_MATH_FONT="${OTMATH_DEFAULT_MATH_FONT}")
+
+if(OTMATH_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()

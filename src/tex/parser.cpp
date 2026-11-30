@@ -1,6 +1,7 @@
 #include "parser_impl.h"
 #include "utf8.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -211,6 +212,16 @@ void Parser::parseScripts(NodeList &out, NodePtr base, unsigned stops)
     std::unique_ptr<ScriptsNode> owned;
     auto ensure = [&]() -> ScriptsNode & {
         if (!owned) {
+            // Adopt a script-less ScriptsNode produced by a command (it carries
+            // a \limits setting, e.g. \overbrace or \operatorname).
+            if (base && base->kind == NodeKind::Scripts) {
+                auto *s = static_cast<ScriptsNode *>(base.get());
+                if (!s->sup && !s->sub && !s->preSup && !s->preSub) {
+                    owned.reset(static_cast<ScriptsNode *>(base.release()));
+                    scripts = owned.get();
+                    return *scripts;
+                }
+            }
             owned = make<ScriptsNode>(base ? base->span : ex_.peek().span);
             owned->base = std::move(base);
             scripts = owned.get();
@@ -944,14 +955,7 @@ ParseResult Parser::run()
     return result;
 }
 
-bool ParseResult::hasErrors() const
-{
-    for (const auto &d : diagnostics)
-        if (d.severity != Diagnostic::Severity::Warning) return true;
-    return false;
-}
-
-ParseResult parse(std::string_view latex, const ParseOptions &options)
+static ParseResult parseImpl(std::string_view latex, const ParseOptions &options)
 {
     std::vector<Diagnostic> diags;
     MacroTable local;
@@ -972,7 +976,7 @@ ParseResult parse(std::string_view latex, const ParseOptions &options)
     return r;
 }
 
-bool isComplete(std::string_view latex)
+static bool isCompleteImpl(std::string_view latex)
 {
     std::vector<Token> toks = tokenize(latex);
     int braces = 0;
@@ -1016,6 +1020,13 @@ bool isComplete(std::string_view latex)
 }  // namespace otmath::tex
 
 namespace otmath {
-ParseResult parse(std::string_view latex, const ParseOptions &options) { return tex::parse(latex, options); }
-bool isComplete(std::string_view latex) { return tex::isComplete(latex); }
+bool ParseResult::hasErrors() const
+{
+    for (const auto &d : diagnostics)
+        if (d.severity != Diagnostic::Severity::Warning) return true;
+    return false;
+}
+
+ParseResult parse(std::string_view latex, const ParseOptions &options) { return tex::parseImpl(latex, options); }
+bool isComplete(std::string_view latex) { return tex::isCompleteImpl(latex); }
 }  // namespace otmath
