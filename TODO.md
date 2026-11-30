@@ -52,11 +52,10 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
       (port MathJax's mhchem state machine, common subset: formulas with digit subscripts,
       charges `^{2+}`/`^-`, arrows `->`, `<=>`, `<->`, `->[above][below]`, states `(aq)`,
       `v`/`^` precipitate/gas, stoichiometric coefficients) producing TeX for our parser.
-- [ ] **x-arrow paddings per arrow type** (partial): mathtools/amsmath use different paddings and
-      natural widths per arrow; ours is narrower for `\xmapsto` (-0.52em), `\xtwoheadrightarrow`
-      (-1.0), `\xLeftrightarrow` (-0.5), `\xleftrightarrow` (-0.2), `\xhook*` (-0.11). Measure
-      each with `showbox.py '\xmapsto{}'` and `'\xmapsto{\text{long label}}'` (natural width and
-      padding), then put a per-arrow table in `Layouter::extArrow`.
+- [x] **x-arrow paddings per arrow type**: per-command `\ext@arrow` pads and
+      `\arrowfill@` minimum widths in `Layouter::extArrow` (measured with `showbox.py`).
+      `\xmapsto` draws a bar in the U+0037 mapstochar slot instead of the digit unicode-math
+      uses. Oracle agreement 647 → 657 / 761; golden floor 650.
 - [ ] Remaining oracle mismatch classes (run `compare.py`): `\cancel` heights (cancel.sty box),
       `dcases` row spacing (-0.08em; LuaTeX shows \lineskip 4pt between tall rows), `\bm`/
       `\boldsymbol` widths, `\mathit` words, `\mathbbm` (bbm font in LaTeX, not comparable),

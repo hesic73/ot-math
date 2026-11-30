@@ -254,12 +254,37 @@ struct BigDelimNode : Node {
     AtomClass atomClass() const override { return cls; }
 };
 
+/// How an extensible arrow's shaft is built. amsmath's \arrowfill@ has a
+/// different minimum width for each family; the stretched Unicode glyph alone
+/// is too narrow for ↔, ↦ and the hook arrows.
+enum class ExtArrowBuild : uint8_t {
+    Rel = 0,     ///< \relbar + head − 14mu (\xrightarrow, harpoons, twohead)
+    RelDouble,   ///< \Relbar + head − 14mu (\xLeftarrow, \xRightarrow)
+    Both,        ///< left head + right head − 14mu (\xleftrightarrow)
+    BothDouble,  ///< same with double heads (\xLeftrightarrow)
+    Mapsto,      ///< mapstochar slot + \relbar + \rightarrow − 14mu
+    HookRight,   ///< \xhookrightarrow
+    HookLeft,    ///< \xhookleftarrow
+    Equals,      ///< \xlongequal
+};
+
 /// Extensible arrows with material above/below: \xrightarrow[below]{above}.
 struct ExtArrowNode : Node {
     static constexpr NodeKind Kind = NodeKind::ExtArrow;
     ExtArrowNode() : Node(Kind) {}
     char32_t arrow = 0;
     NodePtr over, under;
+    ExtArrowBuild build = ExtArrowBuild::Rel;
+    /// \ext@arrow's #3/#4: mu of script style added on each side of the label
+    /// when the arrow's width is measured. The kerns count even if the label
+    /// is empty (\xtwoheadrightarrow is 40mu on the left).
+    int padLeftMu = 5;
+    int padRightMu = 9;
+    /// `\ ` tokens the defining macro inserts around the user's label
+    /// (\xLeftarrow, \xRightarrow, \xLeftrightarrow). They are present even
+    /// when the user argument is empty, which forces a limit box.
+    int spacesBefore = 0;
+    int spacesAfter = 0;
     AtomClass atomClass() const override { return AtomClass::Rel; }
 };
 

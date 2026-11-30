@@ -66,6 +66,51 @@ TEST(layout_basics)
     CHECK_NEAR(ts("x_{a=b}").list.width, ts("x_{a\\mathord{=}b}").list.width, 1e-9);
 }
 
+// Per-arrow pads and arrowfill minimum widths, measured with showbox.py
+// against LuaLaTeX + unicode-math + extpfeil. Isolated arrows (no surrounding
+// atoms) so the box is the arrow itself.
+TEST(layout_extensible_arrow_metrics)
+{
+    if (!fonts()) return;
+    struct Case {
+        const char *tex;
+        double w, h, d;
+    };
+    const Case cases[] = {
+        {"\\xrightarrow{}", 1.000, 0.510, 0.010},
+        {"\\xrightarrow{f}", 1.000, 1.346, 0.010},
+        {"\\xleftarrow{\\text{long label}}", 3.948, 1.339, 0.010},
+        {"\\xleftrightarrow{}", 1.222, 0.510, 0.010},
+        {"\\xleftrightarrow{h}", 1.222, 1.203, 0.010},
+        {"\\xLeftrightarrow{}", 1.222, 0.720, 0.620},
+        {"\\xLeftrightarrow{\\cong}", 1.599, 1.106, 0.620},
+        {"\\xLeftarrow{f}", 1.112, 1.356, 0.620},
+        {"\\xRightarrow{}", 1.000, 0.720, 0.620},
+        {"\\xmapsto{}", 1.500, 0.676, 0.022},
+        {"\\xmapsto{f}", 1.500, 1.512, 0.022},
+        {"\\xmapsto{\\text{long label}}", 4.103, 1.505, 0.022},
+        {"\\xtwoheadrightarrow{}", 1.556, 0.510, 0.010},
+        {"\\xtwoheadrightarrow{\\pi}", 2.023, 1.019, 0.010},
+        {"\\xtwoheadleftarrow{\\text{long label}}", 4.959, 1.339, 0.010},
+        {"\\xhookrightarrow{}", 1.111, 0.510, 0.010},
+        {"\\xhookrightarrow{\\iota}", 1.111, 1.026, 0.010},
+        {"\\xhookleftarrow{f}", 1.111, 1.346, 0.010},
+        {"\\xlongequal{}", 0.778, 0.367, 0.000},
+    };
+    for (const Case &c : cases) {
+        Formula f = ts(c.tex);
+        const bool ok = std::abs(f.list.width - c.w) <= 0.05 && std::abs(f.list.height - c.h) <= 0.05 &&
+                        std::abs(f.list.depth - c.d) <= 0.05;
+        if (!ok)
+            std::cerr << "  arrow " << c.tex << " got " << f.list.width << " x " << f.list.height << "+"
+                      << f.list.depth << " want " << c.w << " x " << c.h << "+" << c.d << "\n";
+        CHECK(ok);
+    }
+    // \xtofrom's width is the 40mu pad. Its height comes from a stacked pair of
+    // short arrows in extpfeil; we stretch U+21C4, so only the width is checked.
+    CHECK(std::abs(ts("\\xtofrom{}").list.width - 1.556) <= 0.05);
+}
+
 TEST(layout_delimiters_grow)
 {
     if (!fonts()) return;
@@ -193,7 +238,7 @@ TEST(layout_golden_lualatex)
         if (dw <= tol && dh <= tol && dd <= tol) ++within;
     }
     std::cerr << "  golden (lualatex): " << within << "/" << total << " within " << tol << "em\n";
-    constexpr int kFloor = 640;
+    constexpr int kFloor = 650;
     CHECK(within >= kFloor);
 }
 

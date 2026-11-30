@@ -108,7 +108,7 @@ Boxes are immutable and shared (`shared_ptr<const Box>`).
 | over/underline | `overline` | Overbar*/Underbar* constants |
 | delimiters | `delimiter`, `leftRight`, `bigDelim` | rule 19 (delimiterfactor 901, shortfall 0.5em), `\middle`, amsmath `\big` sizes |
 | stretchy | `stretch`, `assemble` | first size variant whose ink (vertical) or advance (horizontal) reaches the target; else assembly with extender repetition and overlap distribution |
-| x-arrows | `extArrow` | amsmath `\ext@arrow`: labels as limits, 14 mu script padding |
+| x-arrows | `extArrow` | amsmath `\ext@arrow`: per-arrow pad (mu) and `\arrowfill@` minimum width |
 | arrays | `array` | struts 0.84/0.36 em × arraystretch, column separation per environment, rules, vertical centering on the axis or [t]/[b], row tags |
 | text | `text`, `textRun` | HarfBuzz shaping per font run with fallback |
 

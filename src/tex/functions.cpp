@@ -141,16 +141,35 @@ constexpr BraceDef kBraces[] = {
 struct ExtArrowDef {
     const char *name;
     char32_t cp;
+    ExtArrowBuild build;
+    int padL, padR;  ///< \ext@arrow #3 #4, mu of script style
+    int spB, spA;    ///< control spaces wrapped around each label
 };
 
+// Pads are the #3/#4 arguments of amsmath's \ext@arrow (the digits in
+// `\ext@arrow 0359\rightarrowfill@`). extpfeil overrides \xmapsto and defines
+// the twohead arrows; those are what the LuaLaTeX oracle loads last.
 constexpr ExtArrowDef kExtArrows[] = {
-    {"xleftarrow", 0x2190}, {"xrightarrow", 0x2192}, {"xleftrightarrow", 0x2194},
-    {"xLeftarrow", 0x21D0}, {"xRightarrow", 0x21D2}, {"xLeftrightarrow", 0x21D4},
-    {"xhookleftarrow", 0x21A9}, {"xhookrightarrow", 0x21AA}, {"xmapsto", 0x21A6},
-    {"xrightharpoondown", 0x21C1}, {"xrightharpoonup", 0x21C0}, {"xleftharpoondown", 0x21BD},
-    {"xleftharpoonup", 0x21BC}, {"xrightleftharpoons", 0x21CC}, {"xleftrightharpoons", 0x21CB},
-    {"xtwoheadrightarrow", 0x21A0}, {"xtwoheadleftarrow", 0x219E}, {"xlongequal", '='},
-    {"xtofrom", 0x21C4}, {"xrightleftarrows", 0x21C4},
+    {"xleftarrow", 0x2190, ExtArrowBuild::Rel, 9, 5, 0, 0},
+    {"xrightarrow", 0x2192, ExtArrowBuild::Rel, 5, 9, 0, 0},
+    {"xleftrightarrow", 0x2194, ExtArrowBuild::Both, 9, 5, 0, 0},
+    {"xLeftarrow", 0x21D0, ExtArrowBuild::RelDouble, 5, 5, 1, 0},
+    {"xRightarrow", 0x21D2, ExtArrowBuild::RelDouble, 5, 5, 0, 1},
+    {"xLeftrightarrow", 0x21D4, ExtArrowBuild::BothDouble, 5, 5, 1, 1},
+    {"xhookleftarrow", 0x21A9, ExtArrowBuild::HookLeft, 9, 5, 0, 0},
+    {"xhookrightarrow", 0x21AA, ExtArrowBuild::HookRight, 9, 5, 0, 0},
+    {"xmapsto", 0x21A6, ExtArrowBuild::Mapsto, 9, 9, 0, 0},
+    {"xrightharpoondown", 0x21C1, ExtArrowBuild::Rel, 5, 9, 0, 0},
+    {"xrightharpoonup", 0x21C0, ExtArrowBuild::Rel, 5, 9, 0, 0},
+    {"xleftharpoondown", 0x21BD, ExtArrowBuild::Rel, 9, 5, 0, 0},
+    {"xleftharpoonup", 0x21BC, ExtArrowBuild::Rel, 9, 5, 0, 0},
+    {"xrightleftharpoons", 0x21CC, ExtArrowBuild::Rel, 5, 9, 0, 0},
+    {"xleftrightharpoons", 0x21CB, ExtArrowBuild::Rel, 9, 5, 0, 0},
+    {"xtwoheadrightarrow", 0x21A0, ExtArrowBuild::Rel, 40, 0, 0, 0},
+    {"xtwoheadleftarrow", 0x219E, ExtArrowBuild::Rel, 0, 40, 0, 0},
+    {"xlongequal", '=', ExtArrowBuild::Equals, 9, 9, 0, 0},
+    {"xtofrom", 0x21C4, ExtArrowBuild::Rel, 40, 0, 0, 0},
+    {"xrightleftarrows", 0x21C4, ExtArrowBuild::Both, 9, 5, 0, 0},
 };
 
 /// Splits a token list at top-level '|' characters (for \braket, \Set ...).
@@ -794,10 +813,14 @@ Fn buildFunctions()
     };
 
     for (const ExtArrowDef &a : kExtArrows) {
-        const char32_t cp = a.cp;
-        f[a.name] = [cp](Parser &p, const Token &c) -> NodePtr {
+        f[a.name] = [a](Parser &p, const Token &c) -> NodePtr {
             auto n = p.make<ExtArrowNode>(c.span);
-            n->arrow = cp;
+            n->arrow = a.cp;
+            n->build = a.build;
+            n->padLeftMu = a.padL;
+            n->padRightMu = a.padR;
+            n->spacesBefore = a.spB;
+            n->spacesAfter = a.spA;
             n->under = p.parseOptArg();
             n->over = p.parseArg(c);
             return n;

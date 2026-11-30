@@ -92,8 +92,16 @@ reading of Appendix G, we followed LuaTeX:
     brackets are stacked with a 0.1 em gap measured on the glyph ink.
 21. **`\big`…`\Bigg`** follow amsmath: `\left d \vcenter to X{} \right.`
     with X = 1.2 em × {1, 1.5, 2, 2.5}, sized by rule 19.
-22. **x-arrows** follow amsmath `\ext@arrow`: labels as limits of the arrow,
-    14 mu of script-style padding.
+22. **x-arrows** follow amsmath `\ext@arrow`: labels as limits of the arrow.
+    The pad is not always 14mu. Each command passes its own left/right mu
+    (`\xrightarrow` 5+9, `\xLeftrightarrow` 5+5, extpfeil `\xtwoheadrightarrow`
+    40+0, `\xmapsto` 9+9) and the arrow is never narrower than that command's
+    `\arrowfill@` (so `\xleftrightarrow` is 1.222em, not the 1em ↔ glyph).
+    `\xLeftarrow`/`\xRightarrow`/`\xLeftrightarrow` wrap the label in `\ `,
+    which still builds a limit when the user argument is empty. The arrowfill
+    is `\displaystyle` even in a subscript. `\mapstochar` under unicode-math is
+    the U+0037 slot; we keep its advance and height but draw a bar, so the box
+    matches LuaLaTeX without painting a digit.
 23. **Script text uses LM Roman 7/5** (optical sizes), as LaTeX does.
 24. **Array struts** are LaTeX's `\strutbox` (8.4pt/3.6pt) × arraystretch;
     `aligned`/`split` pair separation 1 em (amsmath `\minalignsep`), display

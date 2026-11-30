@@ -509,21 +509,111 @@ BoxPtr Layouter::bigDelim(const BigDelimNode &n, Style style)
 BoxPtr Layouter::extArrow(const ExtArrowNode &n, Style style)
 {
     DepthScope guard(*this);
-    // amsmath \ext@arrow: the arrow is \mathop{arrowfill}\limits with the
-    // labels as limits; the fill is as wide as the widest label plus 14mu of
-    // script-style padding, and never narrower than the plain arrow.
+    // amsmath \ext@arrow, with the per-arrow pads of amsmath/mathtools/extpfeil.
+    // The arrowfill itself is forced to \displaystyle (the macro passes
+    // \displaystyle as the style argument), so a subscripted \xrightarrow is
+    // still a full-size arrow. Labels are one style smaller.
+    const Style arrowStyle{StyleLevel::Display, false};
     const Style labelStyle = style.sup();
+    const double s = scale(arrowStyle);
+    const double muD = s / 18.0;
+    auto adv = [&](char32_t cp) {
+        if (auto g = mf_.glyph(cp)) return mf_.advance(*g) * s;
+        return s;
+    };
+    // Natural width of \arrowfill@: left piece + right piece − 14mu, leaders
+    // contributing nothing until the arrow is stretched. \relbar is a smashed
+    // minus; \Relbar is an equals sign.
+    const double relbar = adv(0x2212);
+    const double equalsW = adv(U'=');
+    const double shrink = 14 * muD;
+    double minW = 0;
+    switch (n.build) {
+    case ExtArrowBuild::Rel: minW = relbar + adv(n.arrow) - shrink; break;
+    case ExtArrowBuild::RelDouble: minW = equalsW + adv(n.arrow) - shrink; break;
+    case ExtArrowBuild::Both: minW = adv(0x2190) + adv(0x2192) - shrink; break;
+    case ExtArrowBuild::BothDouble: minW = adv(0x21D0) + adv(0x21D2) - shrink; break;
+    case ExtArrowBuild::Equals: minW = equalsW + equalsW - shrink; break;
+    case ExtArrowBuild::HookRight:
+    case ExtArrowBuild::HookLeft:
+        // \lhook/\rhook are 5mu wide in cmsy and \joinrel is −3mu.
+        minW = relbar + adv(n.build == ExtArrowBuild::HookRight ? 0x2192 : 0x2190) + (5 - 3) * muD - shrink;
+        break;
+    case ExtArrowBuild::Mapsto:
+        // extpfeil: \arrowfill@{\mapstochar\relbar}\relbar\rightarrow.
+        // unicode-math leaves \mapstochar as the classic symbols-font slot
+        // "37, which is U+0037 in Latin Modern Math. Its advance (not the
+        // digit's ink) is what makes \xmapsto 1.5em wide when the label is short.
+        minW = adv(U'7') + relbar + adv(0x2192) - shrink;
+        break;
+    }
+
     auto nonEmpty = [](const Node *x) {
         if (!x) return false;
         if (auto *l = x->as<MathListNode>()) return !l->items.empty();
         return true;
     };
-    BoxPtr over = nonEmpty(n.over.get()) ? layoutArg(n.over.get(), labelStyle) : nullptr;
-    BoxPtr under = nonEmpty(n.under.get()) ? layoutArg(n.under.get(), labelStyle.cramp()) : nullptr;
-    const double pad = 14 * mu(labelStyle);
-    const double labelW = std::max(over ? over->width : 0.0, under ? under->width : 0.0);
-    BoxPtr arrow = horizontalStretch(n.arrow, labelW + pad, style);
-    const double w = std::max(arrow->width, labelW + pad);
+    const bool overIn = nonEmpty(n.over.get());
+    const bool underIn = nonEmpty(n.under.get());
+    BoxPtr over = overIn ? layoutArg(n.over.get(), labelStyle) : nullptr;
+    BoxPtr under = underIn ? layoutArg(n.under.get(), labelStyle.cramp()) : nullptr;
+
+    // `\ ` in math mode is the text font's interword space. It does not shrink
+    // in script style (measured 3.33pt inside \scriptstyle).
+    double spaceW = 0.333 * sizeFactor_;
+    if (auto g = fonts_.at(static_cast<size_t>(fonts_.textRegular)).glyph(U' '))
+        spaceW = fonts_.at(static_cast<size_t>(fonts_.textRegular)).advance(*g) * sizeFactor_;
+    const int spaces = n.spacesBefore + n.spacesAfter;
+    auto wrapSpaces = [&](BoxPtr content) -> BoxPtr {
+        if (spaces == 0) return content;
+        BoxBuilder sb;
+        double x = n.spacesBefore * spaceW;
+        double h = 0, d = 0;
+        if (content) {
+            sb.add(x, 0, content);
+            x += content->width;
+            h = content->height;
+            d = content->depth;
+        }
+        x += n.spacesAfter * spaceW;
+        auto box = sb.finishExact(x, h, d);
+        return box;
+    };
+    // Macros that insert spaces do so even when the user argument is empty,
+    // and \ext@arrow then builds a limit (this is why \xLeftrightarrow{} has
+    // depth). Empty arguments without spaces do not.
+    if (spaces > 0 || over) over = wrapSpaces(over);
+    if (spaces > 0 || under) under = wrapSpaces(under);
+
+    // Both label lines are measured, including the pad kerns around an empty
+    // label. That is the whole width of \xtwoheadrightarrow{} (40mu).
+    const double pad = (n.padLeftMu + n.padRightMu) * mu(labelStyle);
+    const double overW = (over ? over->width : 0.0) + pad;
+    const double underW = (under ? under->width : 0.0) + pad;
+    const double target = std::max(minW, std::max(overW, underW));
+
+    BoxPtr arrow;
+    if (n.build == ExtArrowBuild::Mapsto) {
+        // Draw a vertical bar in the mapstochar slot instead of U+0037: the
+        // oracle's box has the digit's metrics, a real ↦ should not show a "7".
+        BoxPtr slot = charBox(U'7', arrowStyle, false);
+        const double t = std::max(ruleThickness(arrowStyle), 0.04 * s);
+        BoxBuilder slotB;
+        slotB.add(std::max(0.0, slot->width - t), 0, makeRule(t, slot->height, slot->depth));
+        auto bar = slotB.finishExact(slot->width, slot->height, slot->depth);
+        // The arrow glyph's ink starts a little in from its origin. Overlap by
+        // that much so the bar meets the shaft; the box width stays `target`.
+        const double overlap = 0.12 * s;
+        const double shaftW = std::max(adv(0x2192), target - slot->width + overlap);
+        BoxPtr shaft = horizontalStretch(0x2192, shaftW, arrowStyle);
+        BoxBuilder ab;
+        ab.add(0, 0, bar);
+        ab.add(slot->width - overlap, 0, shaft);
+        arrow = ab.finish(std::max(target, slot->width - overlap + shaft->width));
+    } else {
+        arrow = horizontalStretch(n.arrow, target, arrowStyle);
+    }
+    const double w = std::max(arrow->width, target);
     BoxBuilder bb;
     bb.add((w - arrow->width) / 2, 0, arrow);
     const Ink ink = inkOf(*arrow, fonts_);
