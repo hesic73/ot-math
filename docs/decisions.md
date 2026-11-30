@@ -16,10 +16,20 @@ and why it was not taken.
    offsets; the display list is produced in one pass. Cheap enough (whole
    corpus of ~900 formulas lays out in ~0.3 s including SVG writing).
 4. **Display list in em with y down**, glyphs referenced by (font index,
-   glyph id). The consumer must load the same font files (`FontSet::fontPath`)
-   — for Qt, `QRawFont` from the file + `QGlyphRun` works with glyph ids. An
-   alternative would be emitting outlines (paths); rejected because it bloats
-   the output and loses hinting/caching in Qt.
+   glyph id). Layout is size- and colour-independent: renderers scale at draw
+   time, and items flagged `inheritsColor` take the paint-time colour.
+4a. **Qt draws glyphs as cached `QPainterPath`s from FreeType outlines**
+   (`otmath_qt`), not `QRawFont`/`QGlyphRun` (resolves the former open
+   question about `.ttc` faces): `QRawFont` cannot pick a face index inside a
+   font collection, which breaks CJK fallbacks from fontconfig on Ubuntu;
+   paths are exact (Qt output equals the SVG pixel for pixel), transform- and
+   device-independent (PDF/print). Costs: no hinting, path filling is slower
+   than glyph-bitmap blits; measured fast enough (corpus at two sizes in
+   ~0.3 s). The outlines are public (`OutlineCache`) so other renderers can
+   share them.
+4b. **`Engine`** is the recommended entry point: thread-safe, LRU cache of
+   `shared_ptr<const Formula>`. Document-dependent requests (macro table,
+   label resolver) are cached only under a caller-supplied context number.
 5. **Tags are returned separately** (`Formula::tags` with baselines), not
    placed: only the consumer knows the line width.
 6. **No exceptions across the API.** Internally the parser throws
@@ -40,8 +50,9 @@ and why it was not taken.
     LuaLaTeX oracle measures display formulas as `\hbox{$\displaystyle …$}`,
     where amsmath's `\if@display` is false (8 mu), so `\pmod` formulas differ
     from the oracle by 10 mu. Our behaviour matches a real `\[ … \]`.
-12. **Unresolved `\ref`/`\eqref` show `(???)`** (MathJax). A resolver hook
-    (`LabelResolver` in `parser.h`) is declared but not wired yet.
+12. **`\ref`/`\eqref` resolve through a caller-supplied `LabelResolver`**;
+    unresolved ones show `???` (MathJax) with a warning. `Formula::labels`
+    reports `\label`s with their tag text so the caller can build the map.
 13. **`\\` outside an environment is ignored** with a warning (MathJax
     renders nothing for it in inline math). Multi-line top-level displays
     need `gathered`/`aligned`.
@@ -93,5 +104,6 @@ reading of Appendix G, we followed LuaTeX:
   neighbours).
 * `\cancel` strokes extend 0.05 em beyond the box (cancel.sty measures
   differently; height differs from LuaLaTeX by ~0.2 em).
-* Error nodes for a missing argument render nothing (MathJax rejects the
-  whole formula). Consider a visible placeholder for live preview.
+* A missing argument (`\frac{a}`, `x^`) renders a grey placeholder box
+  (`TypesetOptions::placeholderColor`) for live preview; MathJax would reject
+  the whole formula. Empty groups (`{}`) are valid TeX and stay empty.

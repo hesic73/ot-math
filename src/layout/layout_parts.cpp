@@ -840,7 +840,20 @@ BoxPtr Layouter::cancel(const CancelNode &n, Style style)
 
 BoxPtr Layouter::error(const ErrorNode &n, Style style)
 {
-    if (n.source.empty()) return makeEmpty();
+    if (n.source.empty()) {
+        // Missing argument: a visible placeholder box, like MathJax/Typora
+        // show while typing. Sized like a lowercase letter.
+        const double s = scale(style);
+        const double w = 0.5 * s, h = 0.62 * s, d = 0.0;
+        auto frame = std::make_shared<Box>();
+        frame->kind = Box::Kind::Frame;
+        frame->width = w;
+        frame->height = h;
+        frame->depth = d;
+        frame->thickness = 0.04 * s;
+        frame->color = opt_.placeholderColor;
+        return hbox({makeKern(0.05 * s), frame, makeKern(0.05 * s)});
+    }
     TextStyle ts;
     return textRun(n.source, ts, scale(style), opt_.errorColor);
 }

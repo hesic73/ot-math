@@ -231,3 +231,17 @@ TEST(engine_cache_and_threads)
     for (auto &th : threads) th.join();
     CHECK_EQ(ok.load(), 400);
 }
+
+TEST(layout_placeholders)
+{
+    if (!fonts()) return;
+    // Empty groups are valid TeX ({}_a), so only missing arguments get a box.
+    for (const char *s : {"\\frac{a}", "x^", "\\sqrt", "a_{}"}) {
+        Formula f = ts(s);
+        int frames = 0;
+        for (const auto &it : f.list.items)
+            if (it.type == DisplayItem::Type::FrameRect) ++frames;
+        if (std::string(s) == "a_{}") CHECK_EQ(frames, 0);  // empty group is valid TeX
+        else CHECK(frames >= 1);
+    }
+}

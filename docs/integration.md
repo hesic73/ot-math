@@ -1,6 +1,11 @@
 # Integrating otmath into open-typora
 
-open-typora's current interface (`src/render/MathRenderer.h`) is
+This is the proposed shape of the integration. open-typora is not modified by
+this repo; the open-typora side is done separately.
+
+## What open-typora has today
+
+`src/render/MathRenderer.h`:
 
 ```cpp
 std::shared_ptr<const Formula> math::typeset(const QString &latex, bool display, qreal pixelSize, const QColor &color);
@@ -9,108 +14,167 @@ bool math::available();
 bool math::isComplete(const QString &latex);
 ```
 
-It maps directly onto otmath:
+## Proposed mapping
+
+```cpp
+#include <otmath/engine.h>
+#include <otmath/qt/renderer.h>
+
+// Once per process (or per document if you want separate caches):
+std::string err;
+std::shared_ptr<otmath::Engine> engine = otmath::Engine::create(
+    {.fonts = {.mathFont = appDir + "/fonts/latinmodern-math.otf"}}, &err);   // null => math::available() == false
+otmath::qt::Renderer renderer(engine->fonts());                                 // shares the glyph path cache
+
+// math::typeset():
+otmath::TypesetOptions opt;
+opt.display = display;
+std::shared_ptr<const otmath::Formula> f = engine->typeset(latex.toStdString(), opt);
+// width/ascent/descent: f->list.width/height/depth * pixelSize (em -> px)
+// draw: renderer.drawFormula(*painter, *f, origin, pixelSize * scale, color);
+```
 
 | open-typora | otmath |
 |---|---|
-| `available()` | `FontSet::load(cfg, &err) != nullptr` (load once, keep the `shared_ptr`) |
-| `isComplete()` | `otmath::isComplete(latex)` |
-| `typeset()` | `otmath::typeset(*fonts, latex, opt)`; multiply em by `pixelSize` |
-| `width/ascent/descent` | `list.width/height/depth * pixelSize` |
-| errors | `Formula::diagnostics` (+ red error glyphs already in the list) |
+| `available()` | `Engine::create(...) != nullptr` |
+| `isComplete()` | `otmath::isComplete(latex)` (brace/env/`\left` balance, trailing `^`/`_`) |
+| `typeset()` | `Engine::typeset()` → `shared_ptr<const Formula>` |
+| `Formula::width/ascent/descent` | `list.width/height/depth × pixelSize` |
+| `Formula::draw(painter, origin, scale)` | `Renderer::drawFormula(painter, formula, origin, pixelSize × scale, color)` |
+| errors | `Formula::diagnostics` (severity, message, byte span into the source) |
 
-Because the display list is in em, a cache keyed by `(latex, display, color)`
-can be shared across zoom levels; scale at draw time. Color can also be
-applied at draw time if you typeset with a sentinel color and substitute it
-(items with explicitly colored content keep their own color).
+### Size and colour independence
 
-## Drawing with Qt
+A `Formula` is laid out in em and contains no pixel or colour decisions:
+
+* **Zoom:** draw the same `Formula` with a different `pxPerEm`. No re-layout,
+  no cache miss. (`pixelSize` therefore does not belong in the cache key; the
+  `Engine` cache key does not contain it.)
+* **Colour:** items that use the default colour have
+  `DisplayItem::inheritsColor == true`; `Renderer` paints them in the colour
+  passed to `draw()`. Explicit `\color{...}` content keeps its colour. So a
+  theme switch needs no re-layout either. (`TypesetOptions::color` only
+  matters for consumers that use `DisplayItem::color` directly, like the SVG
+  writer.)
+
+### Handles and caching
+
+`Engine::typeset()` returns `std::shared_ptr<const Formula>`: immutable,
+cheap to copy, safe to keep after the cache evicts it. The engine keeps an LRU
+of 2048 entries (configurable, `Config::cacheEntries`), keyed by source,
+display/inline, colours and limits. open-typora's own `QCache` can sit on top
+or be dropped.
+
+Requests that depend on document state are cached only when the caller gives
+a context number (third argument) that changes whenever that state changes:
+
+* `TypesetOptions::macros` — a `MacroTable` shared by the formulas of a
+  document (MathJax-style page-wide `\newcommand`);
+* `TypesetOptions::resolveLabel` — the label → number map for `\ref`/`\eqref`.
+
+### Labels and equation references
+
+`Formula::labels` lists every `\label{...}` with the text of the tag it
+labels (`\tag{3.1}` → `"3.1"`, row index for `align` rows). To support
+`\eqref`, collect them over the document, build a map, and pass
 
 ```cpp
-class OtFormula final : public ot::Formula {
-public:
-    OtFormula(otmath::Formula f, std::shared_ptr<otmath::FontSet> fonts, qreal px)
-        : f_(std::move(f)), fonts_(std::move(fonts)), px_(px) {}
-    qreal width() const override { return f_.list.width * px_; }
-    qreal ascent() const override { return f_.list.height * px_; }
-    qreal descent() const override { return f_.list.depth * px_; }
-
-    void draw(QPainter *p, const QPointF &origin, qreal scale) const override {
-        p->save();
-        p->setRenderHint(QPainter::Antialiasing);
-        p->translate(origin);
-        p->scale(scale * px_, scale * px_);           // now 1 unit = 1 em
-        for (const auto &it : f_.list.items) {
-            const QColor c(it.color.r, it.color.g, it.color.b, it.color.a);
-            switch (it.type) {
-            case otmath::DisplayItem::Type::Glyph: {
-                // QRawFont at a fixed reference size, scaled by the painter:
-                // keep one QRawFont per (font index) at e.g. 64px and scale by size/64.
-                const QRawFont &rf = rawFont(it.font);      // cached, loaded from fonts_->fontPath(it.font)
-                QGlyphRun run;
-                run.setRawFont(rf);
-                run.setGlyphIndexes({quint32(it.glyph)});
-                run.setPositions({QPointF(0, 0)});
-                p->save();
-                p->translate(it.x, it.y);
-                p->scale(it.size / kRef, it.size / kRef);   // kRef = rf.pixelSize()
-                p->setPen(c);
-                p->drawGlyphRun(QPointF(0, 0), run);
-                p->restore();
-                break;
-            }
-            case otmath::DisplayItem::Type::Rect:
-                p->fillRect(QRectF(it.x, it.y, it.w, it.h), c);
-                break;
-            case otmath::DisplayItem::Type::Line: {
-                QPen pen(c, it.thickness);
-                if (it.dashed) pen.setStyle(Qt::DashLine);
-                p->setPen(pen);
-                p->drawLine(QPointF(it.x, it.y), QPointF(it.x + it.w, it.y + it.h));
-                break;
-            }
-            case otmath::DisplayItem::Type::FrameRect: {
-                const qreal t = it.thickness;
-                p->setPen(QPen(c, t));
-                p->setBrush(Qt::NoBrush);
-                p->drawRect(QRectF(it.x + t / 2, it.y + t / 2, it.w - t, it.h - t));
-                break;
-            }
-            }
-        }
-        p->restore();
-    }
-    // ...
+opt.resolveLabel = [&map](std::string_view l) -> std::optional<std::string> {
+    auto it = map.find(std::string(l));
+    return it == map.end() ? std::nullopt : std::optional<std::string>(it->second);
 };
 ```
 
-Notes:
+with a context number that changes when the map changes. Unresolved labels
+render as `???` (MathJax) and produce a warning diagnostic. Automatic
+numbering of untagged equations is not implemented (MathJax's default is no
+numbering too); open-typora can emulate it by inserting `\tag{n}`.
 
-* Group consecutive glyphs of the same font/size/color into one `QGlyphRun`
-  for speed; the list is already in paint order.
-* Small text: drawing at a reference size and scaling is fine for
-  antialiased output; if hinting matters, create the `QRawFont` at the final
-  pixel size instead (`it.size * pixelSize * scale`).
-* Load fonts with `QRawFont(path, pixelSize)`. Caveat: fallback fonts found
-  by fontconfig can be collections (`.ttc`, e.g. Noto CJK) where the right
-  face is not face 0 (`FontSet::faceIndex()`), and `QRawFont` has no
-  face-index parameter. Options: register the file with
-  `QFontDatabase::addApplicationFont` and use `QRawFont::fromFont`, or make
-  `FontSet` prefer non-collection fallbacks. Open question, see TODO.md.
-* The font set grows lazily (fontconfig fallbacks); always look up
-  `fontPath(i)` for indices you have not seen before.
-* Tags: draw `formula.tags[k].box` at the right margin with its baseline at
-  `origin.y + tags[k].baseline * px`.
+### Tags
+
+`Formula::tags` holds the boxes for `\tag`s with their baselines relative to
+the formula's baseline. `drawFormula(..., tagRight)` right-aligns them at a
+given x (the editor's right margin); without it they are drawn 1em after the
+formula. Tags do not contribute to `list.width`.
 
 ## Threads
 
-`FontSet` is safe to share between threads (internal caches are locked).
-Each `typeset()` call uses its own `Layouter`. `MacroTable` is not
-thread-safe: use one per document and do not share it between threads.
+* `Engine`, `FontSet`, `qt::Renderer`: safe for concurrent use (internal
+  caches are mutex-protected; verified with ThreadSanitizer).
+* `Formula`: immutable, share freely.
+* `MacroTable`: not thread-safe; one per document, not shared between
+  threads during typesetting.
+* A `QPainter` belongs to its thread as usual.
 
-## Limits
+## Drawing: why paths instead of QRawFont (decision)
 
-Defaults (`Limits`, `TypesetOptions::maxItems`) are tuned for untrusted
-input: 64 KiB source, 10000 macro expansions, nesting depth 200, 20000 array
-cells, 200000 AST nodes and display items. A formula exceeding them renders
-as a red error message; nothing throws.
+`qt::Renderer` fills cached `QPainterPath`s built from FreeType outlines
+(per font index and glyph id, in em units) instead of `QRawFont` +
+`QGlyphRun`:
+
+* **Collections:** fontconfig fallbacks on Ubuntu are often `.ttc` (Noto CJK,
+  `uming.ttc`) with the right face not at index 0. `QRawFont(path, size)` and
+  `QRawFont::loadFromData` cannot select a face; FreeType can
+  (`FontSet::faceIndex`).
+* **Exactness:** the paths are the ones the SVG writer uses, so the Qt
+  output equals the reference SVG pixel for pixel (tested); no hinting or
+  glyph-cache rounding differences between sizes.
+* **Any paint device:** vector output on PDF/printing, correct under any
+  transform (rotation, fractional zoom).
+* **Cost:** no hinting at small sizes (math is drawn at text size in the
+  editor, where antialiased unhinted outlines look like the rest of a
+  grayscale-AA UI), and filling paths is slower than blitting cached glyph
+  bitmaps. The whole 925-formula corpus draws twice (12 and 37.5 px/em) in
+  about 0.3 s, which is fast enough; open-typora can additionally cache the
+  rendered formula as a `QPixmap` per zoom level if profiling says so.
+
+## Fonts to ship
+
+Ship the contents of `fonts/` (≈ 1.9 MB) with the application, e.g. under
+`share/open-typora/fonts/`, and pass the math font path in
+`FontConfig::mathFont`. Text fonts are found next to it automatically.
+
+| file | needed for |
+|---|---|
+| `latinmodern-math.otf` | everything (required) |
+| `lmroman10-{regular,bold,italic,bolditalic}.otf` | `\text`, `\textbf`, `\textit` |
+| `lmroman7-{regular,bold,italic}.otf`, `lmroman5-{regular,bold}.otf` | text in sub/superscripts (optical sizes) |
+| `lmsans10-regular.otf`, `lmmono10-regular.otf` | `\textsf`, `\texttt` |
+| `GUST-FONT-LICENSE.txt`, `README-*`, `MANIFEST-*` | license compliance |
+
+**License:** all of these are under the GUST Font License = LPPL 1.3c plus a
+non-binding request to rename modified versions. Bundling unmodified fonts
+in a (private or public) application is allowed; include the license file.
+LPPL is compatible with shipping alongside MIT code; the fonts stay under
+their own license.
+
+Without the text fonts, `\text` falls back to the Latin glyphs of the math
+font; without the math font, `Engine::create` fails and open-typora should
+keep showing the source text (today's `available() == false` path).
+
+## CJK and other scripts at runtime (Ubuntu)
+
+For a character that neither the configured text font nor the math font has,
+`FontSet` asks fontconfig for a scalable font containing that code point
+(pattern: the character + family `serif`, so CJK prefers Noto Serif CJK /
+AR PL UMing over sans), checks that the face really has the glyph, appends
+the font to the set (indices are stable) and caches the decision per code
+point. On a stock Ubuntu desktop this finds `fonts-noto-cjk`
+(`NotoSerifCJK-Regular.ttc`, face index selected by fontconfig for the
+language). If nothing is found the glyph is drawn as `.notdef`
+of the text font.
+
+To pin a fallback instead of asking fontconfig, set
+`FontConfig::fontconfigFallback = false` and list fonts in the text slots,
+or extend `FontConfig` with an explicit fallback list (small change in
+`FontSet::Impl::fontFor`).
+
+## Live preview
+
+* `isComplete()` tells whether the user is still typing a construct.
+* Partial input never fails: unknown commands render red, missing arguments
+  render a placeholder box (as MathJax/Typora do while typing), unmatched
+  `\left` closes at the end, `{` without `}` closes at the end.
+* Hard limits (source 64 KiB, 10000 expansions, depth 200, 20000 cells,
+  200000 nodes/items) turn the whole formula into a red message. Nothing
+  throws.

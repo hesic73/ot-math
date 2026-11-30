@@ -22,6 +22,9 @@ struct TypesetOptions {
     Color color{0, 0, 0, 255};
     /// Color used for error nodes (unknown macros etc.).
     Color errorColor{204, 0, 0, 255};
+    /// Frame colour of the placeholder box drawn for a missing argument
+    /// (e.g. "\frac{a}" or "x^" while the user is still typing).
+    Color placeholderColor{150, 150, 150, 255};
     Limits limits;
     /// Optional persistent macro table (document-wide \newcommand).
     MacroTable *macros = nullptr;
