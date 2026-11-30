@@ -276,6 +276,7 @@ struct ArrayRow {
     int linesAbove = 0;       ///< \hline count before this row
     bool dashedAbove = false; ///< \hdashline
     NodePtr tag;              ///< \tag{...} contents (TextNode), or null
+    std::string tagText;      ///< plain text of the tag (without parentheses)
     bool noTag = false;       ///< \notag / \nonumber
     std::string label;
 };

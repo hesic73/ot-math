@@ -797,6 +797,10 @@ Fn buildFunctions()
             star = true;
         }
         NodePtr body = p.parseTextArg(c, {});
+        std::string plain;
+        for (const auto &it : body->as<TextNode>()->items)
+            if (auto *r = it->as<TextRunNode>()) plain += r->text;
+        (p.currentRow ? p.currentRow->tagText : p.topTagText) = plain;
         if (!star) {
             auto *t = body->as<TextNode>();
             auto open = p.make<TextRunNode>(c.span);
@@ -825,11 +829,13 @@ Fn buildFunctions()
         auto name = p.parseStringArg(c);
         auto t = p.make<TextNode>(c.span);
         auto run = p.make<TextRunNode>(c.span);
-        // Without a document there is nothing to resolve against; MathJax
-        // shows "???" for unknown labels. Consumers can substitute later.
-        run->text = paren ? "(???)" : "???";
+        // MathJax shows "???" for unknown labels.
+        std::optional<std::string> resolved;
+        if (name && p.options().resolveLabel) resolved = p.options().resolveLabel(*name);
+        if (!resolved) p.diag(Diagnostic::Severity::Warning, "Unresolved reference '" + name.value_or("") + "'", c.span);
+        const std::string text = resolved.value_or("???");
+        run->text = paren ? "(" + text + ")" : text;
         t->items.push_back(std::move(run));
-        (void)name;
         return t;
     };
     f["eqref"] = [ref](Parser &p, const Token &c) { return ref(p, c, true); };

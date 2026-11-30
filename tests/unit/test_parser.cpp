@@ -189,6 +189,24 @@ TEST(parser_tags)
     ParseResult s = parse("x\\tag*{A}");
     if (s.tag) CHECK_EQ(dump(*s.tag), "(text \"A\")");
     CHECK_EQ(p("\\eqref{x}"), "[(text \"(???)\")]");
+    ParseOptions ro;
+    ro.resolveLabel = [](std::string_view l) -> std::optional<std::string> {
+        if (l == "eq:a") return "2.3";
+        return std::nullopt;
+    };
+    CHECK_EQ(dump(*parse("\\eqref{eq:a}+\\ref{eq:a}+\\ref{zz}", ro).root),
+             "[(text \"(2.3)\") bin:+ (text \"2.3\") bin:+ (text \"???\")]");
+    ParseResult lr = parse("\\begin{align}a\\tag{1}\\label{one}\\\\b\\label{two}\\end{align}");
+    CHECK_EQ(lr.labels.size(), 2u);
+    if (lr.labels.size() == 2) {
+        CHECK_EQ(lr.labels[0].name, "one");
+        CHECK_EQ(lr.labels[0].tag, "1");
+        CHECK_EQ(lr.labels[0].row, 0);
+        CHECK_EQ(lr.labels[1].name, "two");
+        CHECK_EQ(lr.labels[1].tag, "");
+    }
+    ParseResult tl = parse("x\\label{top}\\tag{A.1}");
+    CHECK(tl.labels.size() == 1 && tl.labels[0].tag == "A.1");
     CHECK_EQ(firstError("x\\tag{1}\\tag{2}"), "Multiple \\tag");
 }
 

@@ -356,6 +356,12 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
             p.diag(Diagnostic::Severity::Error, "\\begin{" + name + "} ended by \\end{" + endName.value_or("") + "}", e.span);
     }
 
+    if (spec->display && !p.currentRow) {
+        for (size_t i = 0; i < arr->rows.size(); ++i)
+            if (!arr->rows[i].label.empty())
+                p.labels.push_back(LabelInfo{arr->rows[i].label, arr->rows[i].tagText, static_cast<int>(i)});
+    }
+
     // A trailing \\ leaves an empty last row: drop it, keeping its \hline.
     if (arr->rows.size() > 1) {
         ArrayRow &last = arr->rows.back();

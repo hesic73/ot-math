@@ -120,6 +120,7 @@ Formula layoutParsed(const FontSet &fonts, const ParseResult &parsed, const Type
 {
     Formula result;
     result.diagnostics = parsed.diagnostics;
+    result.labels = parsed.labels;
     FontSet::Impl &impl = fonts.impl();
     try {
         layout::Layouter l(impl, options);
@@ -151,6 +152,7 @@ Formula typeset(const FontSet &fonts, std::string_view latex, const TypesetOptio
     po.display = options.display;
     po.limits = options.limits;
     po.macros = options.macros;
+    po.resolveLabel = options.resolveLabel;
     ParseResult parsed = parse(latex, po);
     return layoutParsed(fonts, parsed, options);
 }

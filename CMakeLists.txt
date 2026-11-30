@@ -55,6 +55,7 @@ add_library(otmath
   src/layout/layout.cpp
   src/layout/layout_parts.cpp
   src/layout/typeset.cpp
+  src/layout/engine.cpp
   src/output/svg.cpp
   src/output/outline.cpp
 )

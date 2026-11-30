@@ -196,3 +196,38 @@ TEST(layout_golden_lualatex)
     constexpr int kFloor = 580;
     CHECK(within >= kFloor);
 }
+
+#include "otmath/engine.h"
+
+#include <atomic>
+#include <thread>
+
+TEST(engine_cache_and_threads)
+{
+    std::string err;
+    auto engine = Engine::create(&err);
+    if (!engine) return;
+    auto a = engine->typeset("\\frac{a}{b}");
+    auto b = engine->typeset("\\frac{a}{b}");
+    CHECK(a.get() == b.get());
+    TypesetOptions inl;
+    inl.display = false;
+    CHECK(engine->typeset("\\frac{a}{b}", inl).get() != a.get());
+    // Label resolver bypasses the cache unless a context is given.
+    TypesetOptions lo;
+    lo.resolveLabel = [](std::string_view) -> std::optional<std::string> { return "7"; };
+    CHECK(engine->typeset("\\eqref{x}", lo).get() != engine->typeset("\\eqref{x}", lo).get());
+    CHECK(engine->typeset("\\eqref{x}", lo, 1).get() == engine->typeset("\\eqref{x}", lo, 1).get());
+    // Concurrent use.
+    std::vector<std::thread> threads;
+    std::atomic<int> ok{0};
+    for (int t = 0; t < 8; ++t)
+        threads.emplace_back([&, t] {
+            for (int i = 0; i < 50; ++i) {
+                auto f = engine->typeset("x_{" + std::to_string((i + t) % 13) + "}+\\text{中" + std::to_string(i % 5) + "}");
+                if (f && f->list.width > 0) ++ok;
+            }
+        });
+    for (auto &th : threads) th.join();
+    CHECK_EQ(ok.load(), 400);
+}

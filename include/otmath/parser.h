@@ -71,6 +71,17 @@ struct ParseOptions {
     Limits limits;
     /// Optional persistent macro table; when null a fresh table is used.
     MacroTable *macros = nullptr;
+    /// Resolves \ref/\eqref labels to their displayed number (e.g. "3.1").
+    /// Unresolved labels show "???" like MathJax.
+    LabelResolver resolveLabel;
+};
+
+/// A \label found in the formula, with the text of the tag it labels (empty
+/// if the equation/row has no \tag).
+struct LabelInfo {
+    std::string name;
+    std::string tag;
+    int row = -1;  ///< row index in a top-level display environment, or -1
 };
 
 struct ParseResult {
@@ -80,6 +91,8 @@ struct ParseResult {
     NodePtr tag;
     /// \label{...} at the top level (not inside an environment row).
     std::string label;
+    /// All labels (top level and environment rows).
+    std::vector<LabelInfo> labels;
     std::vector<Diagnostic> diagnostics;
     bool hasErrors() const;
 };

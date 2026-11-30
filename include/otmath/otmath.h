@@ -27,11 +27,15 @@ struct TypesetOptions {
     MacroTable *macros = nullptr;
     /// Max number of display items; beyond it the formula is replaced by an error.
     size_t maxItems = 200000;
+    /// Resolves \ref/\eqref (see ParseOptions::resolveLabel).
+    LabelResolver resolveLabel;
 };
 
 struct Formula {
     DisplayList list;
     std::vector<PlacedTag> tags;
+    /// \label definitions with their tag text, for building a label map.
+    std::vector<LabelInfo> labels;
     std::vector<Diagnostic> diagnostics;
     bool hasErrors() const;
 };

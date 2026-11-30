@@ -961,7 +961,9 @@ ParseResult Parser::run()
         auto list = parseList(StopNone);
         result.root = std::move(list);
         result.tag = std::move(topTag);
+        if (!topLabel.empty()) labels.insert(labels.begin(), LabelInfo{topLabel, topTagText, -1});
         result.label = std::move(topLabel);
+        result.labels = std::move(labels);
     } catch (const FatalError &e) {
         auto list = std::make_unique<MathListNode>();
         auto err = std::make_unique<ErrorNode>();

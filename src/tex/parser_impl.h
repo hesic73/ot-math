@@ -107,7 +107,9 @@ public:
     ArrayRow *currentRow = nullptr;
     bool inTagEnvironment = false;
     NodePtr topTag;
+    std::string topTagText;
     std::string topLabel;
+    std::vector<LabelInfo> labels;
 
     /// Creates a SymbolNode for a math character, applying the current font.
     NodePtr makeSymbol(const SymbolInfo &info, const Token &tok, std::string name = {});
