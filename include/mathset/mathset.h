@@ -34,6 +34,11 @@ struct TypesetOptions {
     LabelResolver resolveLabel;
     /// See ParseOptions::equationNumber. 0 keeps today's unnumbered default.
     int equationNumber = 0;
+    /// Line width available to \begin{multline} and multlined, in em.
+    /// 0 (the default) means the caller does not know it: the line is as wide
+    /// as the widest row plus 2\times\multlinegap (10pt = 1em). open-typora
+    /// should pass the measure of the display (the editor's content width).
+    double displayWidth = 0;
 };
 
 struct Formula {

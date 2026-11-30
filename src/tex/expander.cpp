@@ -135,6 +135,9 @@ const std::unordered_map<std::string, MacroDef> &builtinMacros()
         // amsmath: \\nobreak\\mskip2mu\\mathpunct{}\\nonscript\\mkern-\\thinmuskip{:}\\mskip6mu
         def("colon", 0, "\\nobreak\\mskip2mu\\mathpunct{}\\nonscript\\mkern-3mu{\\ratio}\\mskip6mu");
         def("doublecolon", 0, "\\dblcolon");
+        // MathJax braket (braket.sty itself has no \ketbra).
+        def("ketbra", 2, "{\\vert{#1}\\rangle\\langle{#2}\\vert}");
+        def("Ketbra", 2, "{\\left\\vert{#1}\\right\\rangle\\left\\langle{#2}\\right\\vert}");
         return m;
     }();
     return table;

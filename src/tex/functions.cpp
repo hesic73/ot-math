@@ -236,13 +236,25 @@ Fn buildFunctions()
     };
 
     // ---- radicals ----
-    f["sqrt"] = [](Parser &p, const Token &c) -> NodePtr {
+    auto takeRootShift = [](Parser &p, RadicalNode &r) {
+        r.upRoot = p.radicalUp;
+        r.leftRoot = p.radicalLeft;
+        p.radicalUp = 0;
+        p.radicalLeft = 0;
+    };
+    f["sqrt"] = [takeRootShift](Parser &p, const Token &c) -> NodePtr {
         auto r = p.make<RadicalNode>(c.span);
+        const int savedUp = p.radicalUp, savedLeft = p.radicalLeft;
+        p.radicalUp = 0;
+        p.radicalLeft = 0;
         r->index = p.parseOptArg();
+        takeRootShift(p, *r);
+        p.radicalUp = savedUp;
+        p.radicalLeft = savedLeft;
         r->radicand = p.parseArg(c);
         return r;
     };
-    f["root"] = [](Parser &p, const Token &c) -> NodePtr {
+    f["root"] = [takeRootShift](Parser &p, const Token &c) -> NodePtr {
         // \root n \of x
         std::vector<Token> idx;
         while (true) {
@@ -252,10 +264,25 @@ Fn buildFunctions()
             if (idx.size() > 1000) break;
         }
         auto r = p.make<RadicalNode>(c.span);
+        const int savedUp = p.radicalUp, savedLeft = p.radicalLeft;
+        p.radicalUp = 0;
+        p.radicalLeft = 0;
         r->index = p.parseTokensAsList(idx);
+        takeRootShift(p, *r);
+        p.radicalUp = savedUp;
+        p.radicalLeft = savedLeft;
         r->radicand = p.parseArg(c);
         return r;
     };
+    auto rootShift = [](Parser &p, const Token &c, bool up) -> NodePtr {
+        int v = 0;
+        if (auto s = p.parseStringArg(c)) v = static_cast<int>(std::strtol(s->c_str(), nullptr, 10));
+        if (up) p.radicalUp += v;
+        else p.radicalLeft += v;
+        return nullptr;
+    };
+    f["uproot"] = [rootShift](Parser &p, const Token &c) { return rootShift(p, c, true); };
+    f["leftroot"] = [rootShift](Parser &p, const Token &c) { return rootShift(p, c, false); };
 
     // ---- accents ----
     for (const AccentDef &a : kAccents) {
@@ -670,6 +697,106 @@ Fn buildFunctions()
         k->to = p.parseArg(c);
         k->body = p.parseArg(c);
         return k;
+    };
+
+    // mathtools \cramped[style]{math}: the body is the cramped current style
+    // (or the style named in the optional argument).
+    f["cramped"] = [](Parser &p, const Token &c) -> NodePtr {
+        const auto opt = p.parseOptStringArg();
+        NodePtr body = p.parseArg(c);
+        std::unique_ptr<MathListNode> list;
+        if (body && body->kind == NodeKind::MathList) list.reset(static_cast<MathListNode *>(body.release()));
+        else {
+            list = p.make<MathListNode>(c.span);
+            if (body) list->items.push_back(std::move(body));
+        }
+        list->cramped = true;
+        if (opt && !opt->empty()) {
+            StyleLevel st = StyleLevel::Text;
+            if (*opt == "displaystyle" || *opt == "display") st = StyleLevel::Display;
+            else if (*opt == "scriptstyle" || *opt == "script") st = StyleLevel::Script;
+            else if (*opt == "scriptscriptstyle") st = StyleLevel::ScriptScript;
+            auto sc = p.make<StyleChangeNode>(c.span);
+            sc->style = st;
+            list->items.insert(list->items.begin(), std::move(sc));
+        }
+        return list;
+    };
+    f["mathmakebox"] = [](Parser &p, const Token &c) -> NodePtr {
+        auto box = p.make<MakeBoxNode>(c.span);
+        if (auto w = p.parseOptStringArg()) {
+            std::vector<Token> toks = tokenize("{" + *w + "}");
+            p.ex().pushTokens(toks);
+            box->width = p.parseDimenArg(c);
+            if (auto pos = p.parseOptStringArg(); pos && !pos->empty()) {
+                if ((*pos)[0] == 'l') box->align = -1;
+                else if ((*pos)[0] == 'r') box->align = 1;
+            }
+        }
+        box->body = p.parseArg(c);
+        return box;
+    };
+    auto split = [](Parser &p, const Token &c, StyleLevel st) -> NodePtr {
+        auto fr = p.make<FractionNode>(c.span);
+        fr->style = st;
+        fr->thickness = Dimen::em(0);
+        fr->numAlign = -1;
+        fr->denAlign = 1;
+        auto num = p.make<MathListNode>(c.span);
+        auto den = p.make<MathListNode>(c.span);
+        if (st == StyleLevel::Text) {
+            // \splitfrac forces \textstyle in both parts (genfrac style 1
+            // would otherwise script the numerator).
+            auto sn = p.make<StyleChangeNode>(c.span);
+            sn->style = StyleLevel::Text;
+            auto sd = p.make<StyleChangeNode>(c.span);
+            sd->style = StyleLevel::Text;
+            num->items.push_back(std::move(sn));
+            den->items.push_back(std::move(sd));
+        }
+        num->items.push_back(p.parseArg(c));
+        auto quad = p.make<SpaceNode>(c.span);
+        quad->width = Dimen::em(1);
+        num->items.push_back(std::move(quad));
+        auto quad2 = p.make<SpaceNode>(c.span);
+        quad2->width = Dimen::em(1);
+        den->items.push_back(std::move(quad2));
+        // \mathstrut = \vphantom{(}
+        auto ph = p.make<PhantomNode>(c.span);
+        auto paren = p.make<SymbolNode>(c.span);
+        paren->cp = '(';
+        paren->cls = AtomClass::Open;
+        ph->body = std::move(paren);
+        ph->keepWidth = false;
+        den->items.push_back(std::move(ph));
+        den->items.push_back(p.parseArg(c));
+        fr->num = std::move(num);
+        fr->den = std::move(den);
+        fr->cls = AtomClass::Inner;
+        return fr;
+    };
+    f["splitfrac"] = [split](Parser &p, const Token &c) { return split(p, c, StyleLevel::Text); };
+    f["splitdfrac"] = [split](Parser &p, const Token &c) { return split(p, c, StyleLevel::Display); };
+    f["adjustlimits"] = [](Parser &p, const Token &c) -> NodePtr {
+        auto n = p.make<AdjustLimitsNode>(c.span);
+        p.ex().skipSpaces();
+        n->op1 = p.parseNucleus();
+        p.ex().skipSpaces();
+        if (p.ex().peek().isChar(Cat::Superscript) || p.ex().peek().isChar(Cat::Subscript)) {
+            n->sup1 = p.ex().next().isChar(Cat::Superscript);
+            n->lim1 = p.parseArg(c);
+        }
+        // A space here is not an empty nucleus; \lim and \sup are often
+        // written with a space between them.
+        p.ex().skipSpaces();
+        n->op2 = p.parseNucleus();
+        p.ex().skipSpaces();
+        if (p.ex().peek().isChar(Cat::Superscript) || p.ex().peek().isChar(Cat::Subscript)) {
+            n->sup2 = p.ex().next().isChar(Cat::Superscript);
+            n->lim2 = p.parseArg(c);
+        }
+        if (!n->op1 || !n->op2) return p.error(c, "\\adjustlimits needs two operators", "\\adjustlimits");
+        return n;
     };
 
     // ---- rules ----

@@ -17,3 +17,4 @@
 \ketbra{a}{b}
 @inline \braket{a|b}
 @inline \ket{\uparrow}
+\Ketbra{\frac{a}{b}}{c}

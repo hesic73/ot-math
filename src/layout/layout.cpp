@@ -271,7 +271,7 @@ BoxPtr Layouter::layoutSeq(const std::vector<const Node *> &items, Style style)
 BoxPtr Layouter::layoutArg(const Node *node, Style style)
 {
     if (!node) return makeEmpty();
-    if (auto *l = node->as<MathListNode>()) return layoutList(*l, style);
+    if (auto *l = node->as<MathListNode>()) return layoutList(*l, l->cramped ? style.cramp() : style);
     if (auto *s = node->as<SymbolNode>()) return symbol(*s, style, true);
     return layoutNode(*node, style);
 }
@@ -281,7 +281,10 @@ BoxPtr Layouter::layoutNode(const Node &node, Style style)
     DepthScope guard(*this);
     checkBudget();
     switch (node.kind) {
-    case NodeKind::MathList: return layoutList(static_cast<const MathListNode &>(node), style);
+    case NodeKind::MathList: {
+        auto &m = static_cast<const MathListNode &>(node);
+        return layoutList(m, m.cramped ? style.cramp() : style);
+    }
     case NodeKind::Symbol: return symbol(static_cast<const SymbolNode &>(node), style, true);
     case NodeKind::Atom: {
         auto &a = static_cast<const AtomNode &>(node);
@@ -328,11 +331,18 @@ BoxPtr Layouter::layoutNode(const Node &node, Style style)
     case NodeKind::Lap: {
         auto &l = static_cast<const LapNode &>(node);
         BoxPtr b = layoutArg(l.body.get(), style);
+        if (l.centerOnAxis) {
+            // amscd labels sit on the math axis, beside a \Big arrow.
+            const double dy = (b->height - b->depth) / 2 - axis(style);
+            b = shift(b, dy);
+        }
         const double dx = l.align < 0 ? -b->width : l.align == 0 ? -b->width / 2 : 0;
         return resized(b, 0, b->height, b->depth, dx);
     }
     case NodeKind::Boxed: return boxed(static_cast<const BoxedNode &>(node), style);
     case NodeKind::Cancel: return cancel(static_cast<const CancelNode &>(node), style);
+    case NodeKind::MakeBox: return makeBox(static_cast<const MakeBoxNode &>(node), style);
+    case NodeKind::AdjustLimits: return adjustLimits(static_cast<const AdjustLimitsNode &>(node), style);
     case NodeKind::Rule: {
         auto &r = static_cast<const RuleNode &>(node);
         const double w = std::max(0.0, toEm(r.width, style));
@@ -403,6 +413,9 @@ BoxPtr Layouter::glyphBox(int fontIndex, uint32_t glyph, double s)
 
 BoxPtr Layouter::charBox(char32_t cp, Style style, bool useSsty)
 {
+    // U+23B0/U+23B1 are absent from Latin Modern Math. Draw the brace pieces
+    // instead of a fontconfig fallback (which cannot grow with \left).
+    if (cp == 0x23B0 || cp == 0x23B1) return moustache(cp, 0, style);
     const double s = scale(style);
     if (auto g = mf_.glyph(cp)) {
         uint32_t glyph = *g;

@@ -29,6 +29,7 @@ mathset::qt::Renderer renderer(engine->fonts());                                
 // math::typeset():
 mathset::TypesetOptions opt;
 opt.display = display;
+opt.displayWidth = display ? contentWidthEm : 0;  // 0 = natural multline width
 std::shared_ptr<const mathset::Formula> f = engine->typeset(latex.toStdString(), opt);
 // width/ascent/descent: f->list.width/height/depth * pixelSize (em -> px)
 // draw: renderer.drawFormula(*painter, *f, origin, pixelSize * scale, color);
@@ -42,6 +43,15 @@ std::shared_ptr<const mathset::Formula> f = engine->typeset(latex.toStdString(),
 | `Formula::width/ascent/descent` | `list.width/height/depth × pixelSize` |
 | `Formula::draw(painter, origin, scale)` | `Renderer::drawFormula(painter, formula, origin, pixelSize × scale, color)` |
 | errors | `Formula::diagnostics` (severity, message, byte span into the source) |
+
+`TypesetOptions::displayWidth` is the width available to `multline` and
+`multlined`, in em. Leave it at 0 when the host does not know the measure:
+the line is then as wide as its widest row plus one `\multlinegap` (10pt)
+on each side. A positive value is the line width. The first row starts
+`\multlinegap` in from the left edge and the last row ends `\multlinegap`
+short of the right edge; middle rows are centred. Tags stay in
+`Formula::tags` and are drawn in the margin, not inside that width.
+`contentWidthEm` above is the editor's measure in em.
 
 ### Size and colour independence
 

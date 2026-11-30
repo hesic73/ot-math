@@ -149,6 +149,11 @@ BoxPtr Layouter::delimiter(char32_t cp, double target, Style style)
 {
     const double s = scale(style);
     if (cp == 0) return makeKern(0.12);  // \nulldelimiterspace = 1.2pt
+    if (cp == 0x23B0 || cp == 0x23B1) {
+        BoxPtr b = moustache(cp, target, style);
+        const double dy = (b->height - b->depth) / 2 - axis(style);
+        return shift(b, dy);
+    }
     auto g = mf_.glyph(cp);
     if (!g) return charBox(cp, style, false);
     BoxPtr b = stretch(*g, target, false, s);
@@ -156,6 +161,69 @@ BoxPtr Layouter::delimiter(char32_t cp, double target, Style style)
     const double dy = (b->height - b->depth) / 2 - axis(style);
     auto out = shift(b, dy);
     return out;
+}
+
+BoxPtr Layouter::moustache(char32_t cp, double target, Style style)
+{
+    // Left: upper hook of `{` with extenders below it. Right: lower hook of
+    // `}` with extenders above it. That is the shape of \lmoustache /
+    // \rmoustache (the hook is at the top on the left, at the bottom on the right).
+    const bool left = cp == 0x23B0;
+    const char32_t brace = left ? U'{' : U'}';
+    auto bg = mf_.glyph(brace);
+    if (!bg) return charBox(cp == 0x23B0 ? U'{' : U'}', style, false);
+    double ic = 0;
+    auto parts = mf_.assembly(*bg, false, &ic);
+    const font::OtFont::Part *hook = nullptr;
+    const font::OtFont::Part *ext = nullptr;
+    if (!parts.empty()) {
+        hook = left ? &parts.back() : &parts.front();
+        for (const auto &p : parts)
+            if (p.extender) {
+                ext = &p;
+                break;
+            }
+    }
+    const double s = scale(style);
+    if (!hook) return glyphBox(0, *bg, s);
+    const double minOverlap = mf_.minConnectorOverlap(false) * s;
+    const double hookAdv = hook->fullAdvance * s;
+    const double extAdv = ext ? ext->fullAdvance * s : 0;
+    int reps = 0;
+    if (ext && target > hookAdv) {
+        for (reps = 0; reps < 64; ++reps) {
+            const double size = hookAdv + reps * extAdv - reps * minOverlap;
+            if (size >= target) break;
+        }
+    }
+    std::vector<const font::OtFont::Part *> seq;
+    if (left) {
+        for (int r = 0; r < reps; ++r) seq.push_back(ext);
+        seq.push_back(hook);
+    } else {
+        seq.push_back(hook);
+        for (int r = 0; r < reps; ++r) seq.push_back(ext);
+    }
+    double natural = 0;
+    for (auto *p : seq) natural += p->fullAdvance * s;
+    const size_t joins = seq.size() > 1 ? seq.size() - 1 : 0;
+    double overlap = minOverlap;
+    if (joins > 0 && target > 0) overlap = std::max(minOverlap, (natural - std::max(target, hookAdv)) / static_cast<double>(joins));
+    BoxBuilder bb;
+    double pos = 0;
+    double w = 0;
+    for (size_t i = 0; i < seq.size(); ++i) {
+        const auto *p = seq[i];
+        if (i > 0) {
+            const double maxOv = std::min(seq[i - 1]->endConnector, p->startConnector) * s;
+            pos -= std::min(overlap, std::max(maxOv, minOverlap));
+        }
+        BoxPtr g = glyphBox(0, p->glyph, s);
+        bb.add(0, -(pos + g->depth), g);
+        w = std::max(w, g->width);
+        pos += p->fullAdvance * s;
+    }
+    return bb.finish(w);
 }
 
 BoxPtr Layouter::horizontalStretch(char32_t cp, double width, Style style)
@@ -224,11 +292,16 @@ BoxPtr Layouter::fraction(const FractionNode &n, Style style)
     }
     const double w = std::max(num->width, den->width);
     BoxBuilder bb;
-    double numX = (w - num->width) / 2;
-    if (n.continued && n.numAlign < 0) numX = 0;
-    if (n.continued && n.numAlign > 0) numX = w - num->width;
-    bb.add(numX, -up, num);
-    bb.add((w - den->width) / 2, down, den);
+    auto placeX = [](int align, double outer, double inner) {
+        if (align < 0) return 0.0;
+        if (align > 0) return outer - inner;
+        return (outer - inner) / 2;
+    };
+    // \cfrac only shifts the numerator; \splitfrac sets both alignments.
+    const int numAlign = n.numAlign;
+    const int denAlign = n.denAlign != 0 || !n.continued ? n.denAlign : 0;
+    bb.add(placeX(n.continued || n.numAlign != 0 || n.denAlign != 0 ? numAlign : 0, w, num->width), -up, num);
+    bb.add(placeX(denAlign, w, den->width), down, den);
     if (t > 0) {
         auto bar = makeRule(w, a + t / 2, -(a - t / 2));
         bb.add(0, 0, bar);
@@ -281,13 +354,25 @@ BoxPtr Layouter::radical(const RadicalNode &n, Style style)
         const double after = c(HB_OT_MATH_CONSTANT_RADICAL_KERN_AFTER_DEGREE, style);
         const double raisePct = mf_.percentConstant(HB_OT_MATH_CONSTANT_RADICAL_DEGREE_BOTTOM_RAISE_PERCENT) / 100.0;
         const double surdBottom = -(surdY + surd->depth);  // height of the surd bottom above baseline
-        const double raise = surdBottom + raisePct * surdTotal;
-        bb.add(std::max(0.0, before), -(raise + idx->depth), idx);
-        x = std::max(0.0, before) + idx->width + after;
-        if (x < 0) {
-            // Very narrow index: never let the surd start left of the origin.
-            x = 0;
+        // amsmath \r@@t: raise .6\dimen@, and \uproot adds 1.667mu per unit
+        // into that dimen (0.6 * 1.667 = 1). \leftroot is a mu kern on the
+        // index and the opposite kern between the index and the surd.
+        const double muS = mu(style);
+        const double raise = surdBottom + raisePct * surdTotal + n.upRoot * muS;
+        const double left = n.leftRoot * muS;
+        double idxX = std::max(0.0, before) - left;
+        double shift = 0;
+        if (idxX < 0) {
+            shift = -idxX;
+            idxX = 0;
         }
+        bb.add(idxX, -(raise + idx->depth), idx);
+        x = idxX + idx->width + after + left;
+        if (x < shift) x = shift;
+        if (shift > 0) {
+            // The surd follows; shift was applied by starting idxX at 0.
+        }
+        (void)shift;
     }
     bb.add(x, surdY, surd);
     x += surd->width;
@@ -540,6 +625,7 @@ BoxPtr Layouter::extArrow(const ExtArrowNode &n, Style style)
         // \lhook/\rhook are 5mu wide in cmsy and \joinrel is −3mu.
         minW = relbar + adv(n.build == ExtArrowBuild::HookRight ? 0x2192 : 0x2190) + (5 - 3) * muD - shrink;
         break;
+    case ExtArrowBuild::CdEquals: minW = 3.0 * s; break;  // 2.5pc
     case ExtArrowBuild::Mapsto:
         // extpfeil: \arrowfill@{\mapstochar\relbar}\relbar\rightarrow.
         // unicode-math leaves \mapstochar as the classic symbols-font slot
@@ -595,7 +681,18 @@ BoxPtr Layouter::extArrow(const ExtArrowNode &n, Style style)
     const double target = std::max(minW, std::max(overW, underW));
 
     BoxPtr arrow;
-    if (n.build == ExtArrowBuild::Harpoons) {
+    if (n.build == ExtArrowBuild::CdEquals) {
+        // amscd @= : two rules of \minCDarrowwidth, 2ex apart, centred on the axis.
+        const double w = std::max(minW, target);
+        const double t = std::max(ruleThickness(style), 0.04 * s);
+        const double ex = 0.431 * s;
+        const double gap = 2 * ex;
+        const double a = this->axis(style);
+        BoxBuilder hb;
+        hb.add(0, -(a + gap / 2), makeRule(w, t, 0));
+        hb.add(0, -(a - gap / 2 - t), makeRule(w, t, 0));
+        arrow = hb.finish(w);
+    } else if (n.build == ExtArrowBuild::Harpoons) {
         // mhchem <=> : a 2em \rightharpoonup over a \leftharpoondown, each
         // shifted by 0.22ex (0.0948em for Latin Modern's x-height).
         const bool leftOnTop = n.arrow == 0x21CB;
@@ -671,7 +768,10 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
         for (size_t j = 0; j < n.rows[i].cells.size(); ++j) {
             const Node *cell = n.rows[i].cells[j].get();
             BoxPtr b;
-            if (n.alignPairs && j % 2 == 1 && cell && cell->kind == NodeKind::MathList) {
+            if (cell && j < n.columns.size() && n.columns[j].textMode) {
+                // cases*: text at the surrounding size, $...$ in text style.
+                b = layoutNode(*cell, Style{StyleLevel::Text, false});
+            } else if (n.alignPairs && j % 2 == 1 && cell && cell->kind == NodeKind::MathList) {
                 // amsmath puts {} at the start of every left-aligned column so
                 // that a leading relation gets its spacing.
                 static const MathListNode emptyOrd;
@@ -741,7 +841,33 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
     }
     addRules(n.rulesAfterLast, false);
     addMaterial(n.afterLast);
-    const double totalW = x;
+    double totalW = x;
+    // \multlinegap = 10pt. Without a caller-supplied width the line is the
+    // widest row plus a gap on each side, which puts a single line in the
+    // middle and still flush with both edges.
+    const bool multi = n.multline && ncols == 1;
+    double multiGap = 0;
+    if (multi) {
+        multiGap = toEm(Dimen::em(1.0), cellStyle);
+        const double supplied = n.frameWidth > 0 ? n.frameWidth * sizeFactor_ : opt_.displayWidth * sizeFactor_;
+        if (supplied > 0) {
+            totalW = supplied;
+        } else if (n.displayEnv) {
+            // No caller width: widest row plus a \multlinegap on each side.
+            totalW = colW[0] + 2 * multiGap;
+        } else {
+            // multlined's gap is a kern inside the line, so only an end row
+            // grows by one gap. A one-row multlined grows by both.
+            double w = 0;
+            for (size_t i = 0; i < nrows; ++i) {
+                const double lw = cells[i][0] ? cells[i][0]->width : 0;
+                const bool end = nrows == 1 || i == 0 || i + 1 == nrows;
+                const double extra = nrows == 1 ? 2 * multiGap : end ? multiGap : 0;
+                w = std::max(w, lw + extra);
+            }
+            totalW = w;
+        }
+    }
 
     // Row positions (baselines), top to bottom starting at 0.
     std::vector<double> rowY(nrows, 0);
@@ -791,9 +917,17 @@ BoxPtr Layouter::array(const ArrayNode &n, Style style)
             case ColumnSpec::Align::Right: cx += colW[j] - b->width; break;
             case ColumnSpec::Align::Center: cx += (colW[j] - b->width) / 2; break;
             }
-            if (n.env.starts_with("multline") && ncols == 1) {
-                if (i == 0 && nrows > 1) cx = 0;
-                else if (i + 1 == nrows && nrows > 1) cx = colW[0] - b->width;
+            if (multi) {
+                // First line flush left, last flush right, middles centred.
+                // A single line is both, and with the natural width those
+                // agree (gap on each side). A supplied wider line keeps a
+                // one-line multline at the left gap, as amsmath's \hfilneg pair
+                // does. A tag is drawn in the margin, so the right gap stays
+                // \multlinegap (\multlinetaggap is the same 10pt).
+                if (i == 0 && i + 1 != nrows) cx = multiGap;
+                else if (i + 1 == nrows && i != 0) cx = totalW - multiGap - b->width;
+                else if (nrows == 1) cx = multiGap;
+                else cx = (totalW - b->width) / 2;
             }
             bb.add(cx, offset + rowY[i], b);
         }
@@ -943,13 +1077,113 @@ BoxPtr Layouter::cancel(const CancelNode &n, Style style)
 {
     DepthScope guard(*this);
     BoxPtr body = layoutArg(n.body.get(), style);
-    const double t = 0.04 * scale(style);
-    // cancel.sty extends the stroke by a little beyond the box.
-    const double ext = 0.1 * scale(style);
-    const double x0 = -ext * 0.5, x1 = body->width + ext * 0.5;
-    const double yTop = -(body->height + ext), yBot = body->depth + ext;
+    // cancel.sty (picture mode, \thinlines = 0.4pt). The stroke is a \line
+    // whose slope comes from the vcentered body, then the whole \ooalign
+    // (\vtop: height = first row) is \raised so the body's top returns to
+    // where it was. Width stays the body's: the stroke is \hidewidth.
+    // 1em = 10pt, and the pt minima do not shrink in script style.
+    const double pt = 0.1 * sizeFactor_;
+    const double axis = this->axis(style);
+    const double W = body->width, H = body->height, D = body->depth;
+    const double TH = H + D;
+    const double rowH = TH / 2 + axis;
+    const double rowD = std::max(0.0, TH / 2 - axis);
+    auto minpt = [&](double x, double k) { return x < k * pt ? k * pt : x; };
+    auto slopeBox = [&](bool toArrow) {
+        double width = minpt(W, 2);
+        double total = minpt(rowH + rowD, toArrow ? 4 : 6);
+        double horiz = 0, vert = 0;
+        if (total < width) {
+            width = minpt(width, toArrow ? 2 : 8);
+            const int cse = static_cast<int>(std::floor(total * 5 / width + 1e-9));
+            if (!toArrow) {
+                width += 2 * pt;
+                static const int hx[] = {6, 4, 2, 4, 1};
+                static const int hy[] = {1, 1, 1, 3, 1};
+                const int i = std::min(cse, 4);
+                horiz = width;
+                vert = hy[i] * horiz / hx[i];
+            } else {
+                static const int extra[] = {5, 5, 4, 3, 2};
+                width += extra[std::min(cse, 4)] * pt;
+                width = minpt(width, 9) + pt;
+                static const int hx[] = {5, 5, 5, 4, 3};
+                static const int hy[] = {4, 4, 2, 4, 6};
+                // 5441, 5441, 5421, 4443, 3611 — (x,y) of the vector.
+                const int i = std::min(cse, 4);
+                horiz = width;
+                vert = hy[i] * horiz / hx[i];
+            }
+        } else {
+            total = minpt(total, 8) + (toArrow ? 3 * pt : 2 * pt);
+            const int cse = static_cast<int>(std::floor(minpt(W, 2) * 5 / total + 1e-9));
+            if (!toArrow) {
+                static const double fr[] = {0.16, 0.25, 0.5, 0.75, 1.0};
+                static const int hx[] = {1, 1, 1, 3, 1};
+                static const int hy[] = {6, 4, 2, 4, 1};
+                const int i = std::min(cse, 4);
+                horiz = fr[i] * total;
+                vert = hy[i] * horiz / hx[i];
+            } else {
+                total += 3 * pt;
+                static const double fr[] = {0.25, 0.25, 0.5, 0.75, 1.0};
+                static const int hx[] = {0, 0, 1, 2, 3};
+                static const int hy[] = {8, 8, 8, 7, 6};
+                // tall vectors 0814, 0814, 1812, 2734, 3611. A zero x is vertical.
+                const int i = std::min(cse, 4);
+                horiz = fr[i] * total;
+                vert = hx[i] == 0 ? total : hy[i] * horiz / hx[i];
+            }
+        }
+        return std::pair<double, double>{horiz, vert};
+    };
+    const bool arrow = n.type == CancelNode::Type::To;
+    double horiz = 0, vert = 0;
+    int labelDx = 0, labelDy = 0;  // canto@vector's #1,#2, in units of 0.5pt
+    if (!arrow) {
+        std::tie(horiz, vert) = slopeBox(false);
+    } else {
+        // \@cancelto sizes the picture \vector from the original box (not the
+        // vcentered one). The label is a superscript on that vector, raised
+        // by #2 * 0.5pt. The line-font arrowhead adds about 0.25em along the
+        // vector; without it the box is ~0.1em short of cancel.sty.
+        double width = minpt(W, 2);
+        double total = minpt(TH, 4);
+        std::string code;
+        if (total < width) {
+            const int cse = static_cast<int>(std::floor(total * 5 / width + 1e-9));
+            static const int extra[] = {5, 5, 4, 3, 2};
+            static const char *codes[] = {"5441", "5441", "5421", "4443", "3611"};
+            width += extra[std::min(cse, 4)] * pt;
+            width = minpt(width, 9) + pt;
+            code = codes[std::min(cse, 4)];
+            horiz = width;
+        } else {
+            total += 3 * pt;
+            const int cse = static_cast<int>(std::floor(minpt(W, 2) * 5 / total + 1e-9));
+            total += 3 * pt;
+            static const double fr[] = {0.25, 0.25, 0.5, 0.75, 1.0};
+            static const char *codes[] = {"0814", "0814", "1812", "2734", "3611"};
+            code = codes[std::min(cse, 4)];
+            horiz = fr[std::min(cse, 4)] * total;
+        }
+        labelDx = code[0] - '0';
+        labelDy = code[1] - '0';
+        const int vx = code[2] - '0', vy = code[3] - '0';
+        if (vx == 0) vert = horiz;
+        else vert = static_cast<double>(vy) / vx * horiz;
+        const double hyp = std::sqrt(static_cast<double>(vx * vx + vy * vy));
+        if (hyp > 0) vert += 0.25 * sizeFactor_ * (vy / hyp);
+    }
+    const double lineH = vert / 2 + axis;
+    const double raise = H - rowH;  // positive = up
+    double finalH = lineH + raise;
+    double finalD = rowD - raise;
+    const double t = 0.04 * sizeFactor_;
+    // The body's baseline sits `raise` above the box baseline (y grows down).
+    const double bodyY = -raise;
     BoxBuilder bb;
-    bb.add(0, 0, body);
+    bb.add(0, bodyY, body);
     auto line = [&](double ax, double ay, double bx, double by) {
         auto l = std::make_shared<Box>();
         l->kind = Box::Kind::Line;
@@ -958,24 +1192,88 @@ BoxPtr Layouter::cancel(const CancelNode &n, Style style)
         l->y2 = by - ay;
         bb.add(ax, ay, l);
     };
-    if (n.type == CancelNode::Type::Up || n.type == CancelNode::Type::Cross || n.type == CancelNode::Type::To)
-        line(x0, yBot, x1, yTop);
-    if (n.type == CancelNode::Type::Down || n.type == CancelNode::Type::Cross) line(x0, yTop, x1, yBot);
-    double width = body->width;
-    if (n.type == CancelNode::Type::To && n.to) {
-        // Arrow head: a small → glyph rotated is not available; draw two
-        // short strokes at the tip, then the target in script style above right.
-        const double dx = x1 - x0, dy = yTop - yBot;
-        const double len = std::sqrt(dx * dx + dy * dy);
-        const double ux = dx / len, uy = dy / len;
-        const double hl = 0.2 * scale(style);
-        line(x1, yTop, x1 - hl * (ux * 0.866 - uy * 0.5), yTop - hl * (uy * 0.866 + ux * 0.5));
-        line(x1, yTop, x1 - hl * (ux * 0.866 + uy * 0.5), yTop - hl * (uy * 0.866 - ux * 0.5));
-        BoxPtr to = layoutArg(n.to.get(), style.sup());
-        bb.add(x1, yTop - to->depth, to);
-        width = x1 + to->width;
+    // Stroke across the metric box. cancel goes up to the right, bcancel down.
+    const double yTop = -finalH, yBot = finalD;
+    if (n.type == CancelNode::Type::Up || n.type == CancelNode::Type::Cross || arrow) line(0, yBot, W, yTop);
+    if (n.type == CancelNode::Type::Down || n.type == CancelNode::Type::Cross) line(0, yTop, W, yBot);
+    if (arrow && n.to) {
+        // Default option "smaller": textstyle label in display, one step
+        // down otherwise. \hidewidth keeps the width equal to the body.
+        Style ls{StyleLevel::Text, false};
+        if (style.level == StyleLevel::Text) ls = {StyleLevel::Script, false};
+        else if (style.level == StyleLevel::Script || style.level == StyleLevel::ScriptScript)
+            ls = {StyleLevel::ScriptScript, false};
+        BoxPtr to = layoutArg(n.to.get(), ls);
+        const double labRaise = labelDy * 0.5 * pt;
+        const double labH = to->height + labRaise;
+        const double labD = std::max(0.0, to->depth - labRaise);
+        const double vH = vert / 2 + axis;
+        const double supDrop = c(HB_OT_MATH_CONSTANT_SUPERSCRIPT_BASELINE_DROP_MAX, Style{StyleLevel::Display, false});
+        const double supShift = c(HB_OT_MATH_CONSTANT_SUPERSCRIPT_SHIFT_UP, Style{StyleLevel::Display, false});
+        const double supBot = c(HB_OT_MATH_CONSTANT_SUPERSCRIPT_BOTTOM_MIN, Style{StyleLevel::Display, false});
+        const double uu = std::max(vH - supDrop, std::max(supShift, labD + supBot));
+        const double mathH = uu + labH;
+        finalH = mathH + raise;
+        // Label baseline relative to the box baseline: the vector's baseline
+        // is `raise` above the box baseline, and the superscript sits at uu.
+        const double ly = -(raise + uu);
+        bb.add(std::max(0.0, W - to->width), ly - labRaise, to);
+        (void)labelDx;
     }
-    return bb.finish(width);
+    return bb.finishExact(W, finalH, finalD);
+}
+
+BoxPtr Layouter::makeBox(const MakeBoxNode &n, Style style)
+{
+    DepthScope guard(*this);
+    BoxPtr body = layoutArg(n.body.get(), style);
+    if (!n.width) return body;
+    const double w = std::max(0.0, toEm(*n.width, style));
+    double x = (w - body->width) / 2;
+    if (n.align < 0) x = 0;
+    else if (n.align > 0) x = w - body->width;
+    BoxBuilder bb;
+    bb.add(x, 0, body);
+    return bb.finishExact(w, body->height, body->depth);
+}
+
+BoxPtr Layouter::adjustLimits(const AdjustLimitsNode &n, Style style)
+{
+    DepthScope guard(*this);
+    BoxPtr a = layoutArg(n.op1.get(), style);
+    BoxPtr b = layoutArg(n.op2.get(), style);
+    const Style s1 = n.sup1 ? style.sup() : style.sub();
+    const Style s2 = n.sup2 ? style.sup() : style.sub();
+    BoxPtr la = layoutArg(n.lim1.get(), s1);
+    BoxPtr lb = layoutArg(n.lim2.get(), s2);
+    auto yOf = [&](const BoxPtr &op, const BoxPtr &lim, bool sup) {
+        if (sup) {
+            const double dist = std::max(c(HB_OT_MATH_CONSTANT_UPPER_LIMIT_GAP_MIN, style) + lim->depth,
+                                         c(HB_OT_MATH_CONSTANT_UPPER_LIMIT_BASELINE_RISE_MIN, style));
+            return -(op->height + dist);
+        }
+        const double dist = std::max(c(HB_OT_MATH_CONSTANT_LOWER_LIMIT_GAP_MIN, style) + lim->height,
+                                     c(HB_OT_MATH_CONSTANT_LOWER_LIMIT_BASELINE_DROP_MIN, style));
+        return op->depth + dist;
+    };
+    double y1 = yOf(a, la, n.sup1);
+    double y2 = yOf(b, lb, n.sup2);
+    // Same side (both subscripts, or both superscripts): share a baseline.
+    if (n.sup1 == n.sup2) {
+        const double y = n.sup1 ? std::min(y1, y2) : std::max(y1, y2);
+        y1 = y2 = y;
+    }
+    const double gap = 3 * mu(style);  // Op next to Op is a thin space
+    const double w1 = std::max(a->width, la->width);
+    const double w2 = std::max(b->width, lb->width);
+    BoxBuilder bb;
+    bb.add((w1 - a->width) / 2, 0, a);
+    bb.add((w1 - la->width) / 2, y1, la);
+    bb.add(w1 + gap + (w2 - b->width) / 2, 0, b);
+    bb.add(w1 + gap + (w2 - lb->width) / 2, y2, lb);
+    auto out = bb.finish(w1 + gap + w2);
+    // The shared limit can hang below either operator's own depth.
+    return out;
 }
 
 BoxPtr Layouter::error(const ErrorNode &n, Style style)

@@ -35,3 +35,4 @@ f(x) = \begin{dcases} \frac{1}{x} & x \neq 0 \\ 0 & x = 0 \end{dcases}
 \begin{aligned} &x \\ &y \end{aligned}
 @inline \begin{aligned} a &= b \\ c &= d \end{aligned}
 @inline f(x)=\begin{cases} 1 & x>0 \\ 0 & \text{else} \end{cases}
+\begin{dcases*} \frac{1}{x} & when $x \neq 0$ \\ 0 & otherwise \end{dcases*}

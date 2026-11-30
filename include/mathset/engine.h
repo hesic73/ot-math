@@ -17,7 +17,7 @@ namespace mathset {
 /// `shared_ptr<const Formula>` and stay valid after eviction.
 ///
 /// Caching: a request is cached by (latex, display, color, error color,
-/// limits) when it has no `macros` table and no `resolveLabel`. With either,
+/// display width, limits) when it has no `macros` table and no `resolveLabel`. With either,
 /// pass a non-zero `context` that you change whenever the macro table or the
 /// label map changes; it becomes part of the key. Formulas that define macros
 /// (\newcommand) into a shared table are not replayed from the cache, so keep

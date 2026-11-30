@@ -315,6 +315,28 @@ void dumpTo(std::string &o, const Node *n)
         return;
     }
     case NodeKind::Error: o += "(error \"" + static_cast<const ErrorNode *>(n)->source + "\")"; return;
+    case NodeKind::MakeBox: {
+        auto *m = static_cast<const MakeBoxNode *>(n);
+        o += "(makebox";
+        if (m->width) o += " " + dimen(*m->width);
+        o += " ";
+        dumpTo(o, m->body.get());
+        o += ")";
+        return;
+    }
+    case NodeKind::AdjustLimits: {
+        auto *a = static_cast<const AdjustLimitsNode *>(n);
+        o += "(adjustlimits ";
+        dumpTo(o, a->op1.get());
+        o += " ";
+        dumpTo(o, a->lim1.get());
+        o += " ";
+        dumpTo(o, a->op2.get());
+        o += " ";
+        dumpTo(o, a->lim2.get());
+        o += ")";
+        return;
+    }
     }
 }
 

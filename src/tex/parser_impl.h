@@ -126,8 +126,13 @@ public:
     NodePtr makeSymbol(const SymbolInfo &info, const Token &tok, std::string name = {});
     MathVariant applyFont(char32_t cp, MathVariant explicitVariant) const;
 
-    /// Text mode parsing until '}' (consumed by caller) or end.
-    void parseTextInto(TextNode &node, TextStyle style, std::optional<Color> color, int braceDepthLimit);
+    /// Text mode parsing until '}' (consumed by caller), end, or a stop token.
+    /// `stops` uses the Stop bit set (\text cells of cases* stop on & and \\).
+    void parseTextInto(TextNode &node, TextStyle style, std::optional<Color> color, unsigned stops = 0);
+
+    /// \sqrt[\uproot n \leftroot m ...] accumulates these while the index is parsed.
+    int radicalUp = 0;
+    int radicalLeft = 0;
 
     int depth() const { return depth_; }
 

@@ -32,3 +32,4 @@ A \xhookleftarrow{f} B
 \lparen x \rparen
 @inline a \coloneqq b
 @inline \prescript{a}{b}{X}
+\begin{multlined}[t] a+b \\ c \\ d+e \end{multlined}

@@ -101,6 +101,8 @@ enum class NodeKind : uint8_t {
     Choice,        ///< \mathchoice
     Size,          ///< \Large etc. (switch form, like \color)
     Error,
+    MakeBox,       ///< \mathmakebox[width][pos]{...}
+    AdjustLimits,  ///< \adjustlimits
 };
 
 struct Node;
@@ -134,6 +136,8 @@ struct MathListNode : Node {
     /// \begingroup..\endgroup or a user macro that produced several atoms.
     /// Layout splices them into the parent list instead of boxing them.
     bool transparent = false;
+    /// \cramped: lay this list out in the cramped variant of the current style.
+    bool cramped = false;
 };
 
 /// A single character in math: letter, digit, operator, relation, ...
@@ -189,9 +193,11 @@ struct FractionNode : Node {
     /// Forced style (\dfrac => Display, \tfrac => Text), applies to the whole fraction.
     std::optional<StyleLevel> style;
     /// \cfrac: numerator alignment -1 left, 0 center, 1 right; also uses display style
-    /// in both parts and a strut.
+    /// in both parts and a strut. \splitfrac uses both alignments (num left,
+    /// den right) with a zero-thickness bar.
     bool continued = false;
     int numAlign = 0;
+    int denAlign = 0;
     AtomClass cls = AtomClass::Ord;  ///< Inner for bare \over/\atop/\above
     AtomClass atomClass() const override { return cls; }
 };
@@ -201,6 +207,10 @@ struct RadicalNode : Node {
     RadicalNode() : Node(Kind) {}
     NodePtr radicand;
     NodePtr index;  ///< optional
+    /// amsmath \uproot / \leftroot, in mu of the radical's style. Positive
+    /// \uproot raises the index; positive \leftroot moves it left.
+    int upRoot = 0;
+    int leftRoot = 0;
 };
 
 /// \hat, \widehat, \vec, \overrightarrow, \overbrace, \underbrace, \utilde, ...
@@ -267,6 +277,7 @@ enum class ExtArrowBuild : uint8_t {
     HookLeft,    ///< \xhookleftarrow
     Equals,      ///< \xlongequal
     Harpoons,    ///< stacked \rightleftharpoons, each stretched (mhchem <=>)
+    CdEquals,    ///< amscd @= : two rules, \minCDarrowwidth apart vertically
 };
 
 /// Extensible arrows with material above/below: \xrightarrow[below]{above}.
@@ -306,6 +317,8 @@ struct ColumnSpec {
     /// inter-column space on this side; with ! the space is kept.
     std::shared_ptr<const MathListNode> before;
     bool beforeKeepsSpace = false;
+    /// cases* / dcases*: this column is text mode (second column).
+    bool textMode = false;
 };
 
 struct ArrayRow {
@@ -358,6 +371,11 @@ struct ArrayNode : Node {
     double baselineSkip = 0, lineSkip = 0, lineSkipLimit = 0;
     /// Thin space on both sides (amsmath smallmatrix: \null\,\vcenter{..}\,).
     bool thinPadding = false;
+    /// multline / multlined: first line flush left, last flush right, by
+    /// \multlinegap, inside `frameWidth` or TypesetOptions::displayWidth.
+    bool multline = false;
+    /// Explicit line width in em (multlined's optional width). 0 = not set.
+    double frameWidth = 0;
 };
 
 /// Explicit space: \, \quad \hspace{..} \kern \mkern \mskip, ~, \ .
@@ -432,6 +450,8 @@ struct LapNode : Node {
     LapNode() : Node(Kind) {}
     NodePtr body;
     int align = 0;  ///< -1 llap, 0 clap, 1 rlap
+    /// amscd vertical-arrow labels: centre the (zero-width) label on the axis.
+    bool centerOnAxis = false;
 };
 
 /// \boxed, \fbox, \colorbox, \fcolorbox.
@@ -483,6 +503,24 @@ struct SizeNode : Node {
     double factor = 1;  ///< relative to \normalsize (LaTeX 10pt sizes)
     std::unique_ptr<MathListNode> body;
     AtomClass atomClass() const override { return AtomClass::None; }
+};
+
+/// \mathmakebox[width][pos]{body}. Width nullopt = natural width of the body.
+struct MakeBoxNode : Node {
+    static constexpr NodeKind Kind = NodeKind::MakeBox;
+    MakeBoxNode() : Node(Kind) {}
+    NodePtr body;
+    std::optional<Dimen> width;
+    int align = 0;  ///< -1 left, 0 centre, 1 right
+};
+
+/// \adjustlimits\op_{lim}\op_{lim}: the two limits share a baseline.
+struct AdjustLimitsNode : Node {
+    static constexpr NodeKind Kind = NodeKind::AdjustLimits;
+    AdjustLimitsNode() : Node(Kind) {}
+    NodePtr op1, lim1, op2, lim2;
+    bool sup1 = false, sup2 = false;
+    AtomClass atomClass() const override { return AtomClass::Op; }
 };
 
 /// Something that could not be parsed. Rendered as the offending source in red

@@ -76,6 +76,8 @@ public:
                    bool errorColor = false);
     BoxPtr boxed(const BoxedNode &n, Style style);
     BoxPtr cancel(const CancelNode &n, Style style);
+    BoxPtr adjustLimits(const AdjustLimitsNode &n, Style style);
+    BoxPtr makeBox(const MakeBoxNode &n, Style style);
     BoxPtr error(const ErrorNode &n, Style style);
     BoxPtr negation(const NotNode &n, Style style);
 
@@ -86,6 +88,9 @@ public:
     BoxPtr horizontalStretch(char32_t cp, double width, Style style);
     /// Vertical stretch without centering (used by radicals).
     BoxPtr verticalStretch(char32_t cp, double target, Style style);
+    /// \lmoustache / \rmoustache. Latin Modern Math has no U+23B0/U+23B1,
+    /// so these are built from the brace assembly (hook + extenders).
+    BoxPtr moustache(char32_t cp, double target, Style style);
 
     const font::OtFont &mathFont() const { return mf_; }
     FontSet::Impl &fonts() { return fonts_; }

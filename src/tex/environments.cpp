@@ -6,7 +6,7 @@
 namespace mathset::tex {
 
 struct EnvSpec {
-    enum class Kind : uint8_t { Array, Matrix, Cases, Align, Gather, Multline, Equation, Subarray, Eqnarray };
+    enum class Kind : uint8_t { Array, Matrix, Cases, Align, Gather, Multline, Equation, Subarray, Eqnarray, Cd };
     Kind kind;
     char32_t left = 0, right = 0;
     StyleLevel style = StyleLevel::Text;
@@ -49,6 +49,9 @@ const std::unordered_map<std::string, EnvSpec> &envTable()
         m["rcases"] = {K::Cases, 0, '}', S::Text};
         m["drcases"] = {K::Cases, 0, '}', S::Display};
         m["cases*"] = {K::Cases, '{', 0, S::Text};
+        m["dcases*"] = {K::Cases, '{', 0, S::Display};
+        m["rcases*"] = {K::Cases, 0, '}', S::Text};
+        m["drcases*"] = {K::Cases, 0, '}', S::Display};
         m["aligned"] = {K::Align, 0, 0, S::Display, false, false, true};
         m["alignedat"] = {K::Align, 0, 0, S::Display, false, false, true, true};
         m["split"] = {K::Align, 0, 0, S::Display};
@@ -61,10 +64,13 @@ const std::unordered_map<std::string, EnvSpec> &envTable()
         m["gather*"] = m["gather"];
         m["multline"] = {K::Multline, 0, 0, S::Display, true};
         m["multline*"] = m["multline"];
+        // Inner multline. Optional [t|c|b] and [width] are read below.
+        m["multlined"] = {K::Multline, 0, 0, S::Display, false, false, true};
         m["equation"] = {K::Equation, 0, 0, S::Display, true};
         m["equation*"] = m["equation"];
         m["eqnarray"] = {K::Eqnarray, 0, 0, S::Display, true};
         m["eqnarray*"] = m["eqnarray"];
+        m["CD"] = {K::Cd, 0, 0, S::Display};
         return m;
     }();
     return t;
@@ -260,6 +266,188 @@ static void consumeHlines(Parser &p, ArrayRow &row)
     }
 }
 
+static bool isCdDirection(char32_t cp)
+{
+    switch (cp) {
+    case '>': case '<': case 'V': case 'A': case '=': case '|': case '.': case '(': case ')': return true;
+    default: return false;
+    }
+}
+
+static std::vector<Token> readCdLabel(Parser &p, char32_t dir)
+{
+    std::vector<Token> toks;
+    int depth = 0;
+    while (true) {
+        const Token &t = p.ex().peek();
+        if (t.isEnd()) break;
+        if (depth == 0 && t.isChar(dir)) {
+            p.ex().next();
+            break;
+        }
+        Token x = p.ex().next();
+        if (x.isChar(Cat::BeginGroup)) ++depth;
+        if (x.isChar(Cat::EndGroup) && depth > 0) --depth;
+        toks.push_back(std::move(x));
+        if (toks.size() > 4000) break;
+    }
+    return toks;
+}
+
+static NodePtr cdScriptLabel(Parser &p, std::vector<Token> toks, SourceSpan span)
+{
+    if (toks.empty()) return nullptr;
+    auto list = p.parseTokensAsList(toks);
+    auto sc = p.make<StyleChangeNode>(span);
+    sc->style = StyleLevel::Script;
+    list->items.insert(list->items.begin(), std::move(sc));
+    return list;
+}
+
+static NodePtr cdHArrow(Parser &p, char32_t dir, NodePtr above, NodePtr below, SourceSpan span)
+{
+    auto list = p.make<MathListNode>(span);
+    auto gap = [&] {
+        auto s = p.make<SpaceNode>(span);
+        s->width = Dimen::em(0.5);  // \enskip
+        return s;
+    };
+    list->items.push_back(gap());
+    auto n = p.make<ExtArrowNode>(span);
+    n->minWidthEm = 3;  // \minCDarrowwidth = 2.5pc
+    if (dir == '=') {
+        n->build = ExtArrowBuild::CdEquals;
+    } else {
+        n->arrow = dir == '<' ? 0x2190 : 0x2192;
+        // amscd measures $\scriptstyle\;{#1}\;\;$ (15mu) around the label.
+        n->padLeftMu = dir == '<' ? 10 : 5;
+        n->padRightMu = dir == '<' ? 5 : 10;
+        n->over = std::move(above);
+        n->under = std::move(below);
+    }
+    list->items.push_back(std::move(n));
+    list->items.push_back(gap());
+    return list;
+}
+
+static NodePtr cdVArrow(Parser &p, char32_t dir, NodePtr leftLab, NodePtr rightLab, SourceSpan span)
+{
+    auto list = p.make<MathListNode>(span);
+    auto lap = [&](NodePtr lab, int align) {
+        if (!lab) return;
+        auto l = p.make<LapNode>(span);
+        l->align = align;
+        l->centerOnAxis = true;
+        l->body = std::move(lab);
+        list->items.push_back(std::move(l));
+    };
+    lap(std::move(leftLab), -1);
+    if (dir != '.') {
+        auto b = p.make<BigDelimNode>(span);
+        b->size = 2;  // \Big
+        if (dir == '|') {
+            b->delim = 0x2016;
+            b->cls = AtomClass::Ord;
+        } else {
+            b->delim = dir == 'A' ? 0x2191 : 0x2193;
+            b->cls = AtomClass::Rel;
+        }
+        list->items.push_back(std::move(b));
+    }
+    lap(std::move(rightLab), 1);
+    return list;
+}
+
+/// amscd commutative diagram. @>>> / @<<< / @VVV / @AAA / @= / @| and labels.
+static void parseCdInto(Parser &p, ArrayNode &arr)
+{
+    arr.pattern = ArrayNode::ColumnPattern::Center;
+    arr.colSep = 0;
+    arr.compactRows = true;
+    arr.lineGlue = true;
+    // At 10pt amsmath's \ex@ is 1pt, so \baselineskip20\ex@ is 2em and
+    // \lineskip3\ex@ is 0.3em (amsgen's \compute@ex@).
+    arr.baselineSkip = 2.0;
+    arr.lineSkip = 0.3;
+    arr.lineSkipLimit = 0.3;
+    bool ended = false;
+    while (!ended) {
+        ArrayRow row;
+        std::vector<NodePtr> cells;
+        auto math = p.make<MathListNode>();
+        auto flushMath = [&] {
+            cells.push_back(std::move(math));
+            math = p.make<MathListNode>();
+        };
+        size_t guard = 0;
+        while (true) {
+            if (++guard > 5000) break;
+            p.ex().skipSpaces();
+            const Token &t = p.ex().peek();
+            if (t.isEnd() || t.isCommand("end")) {
+                flushMath();
+                ended = true;
+                break;
+            }
+            if (t.isCommand("\\")) {
+                p.ex().next();
+                if (p.ex().peekRaw().isChar('*')) p.ex().nextRaw();
+                p.parseOptStringArg();
+                flushMath();
+                break;
+            }
+            if (t.isChar(Cat::AlignTab)) {
+                p.ex().next();
+                flushMath();
+                continue;
+            }
+            if (t.isChar('@')) {
+                Token at = p.ex().next();
+                const Token &n = p.ex().peek();
+                const bool vertCmd = n.isCommand("vert") || n.isCommand("|");
+                const bool arrow = vertCmd || (n.type == Token::Type::Char && isCdDirection(n.cp));
+                if (!arrow) {
+                    p.ex().pushBack(std::move(at));
+                    p.parseAtomInto(math->items, StopRow | StopEnd);
+                    continue;
+                }
+                char32_t dir = vertCmd ? '|' : n.cp;
+                p.ex().next();
+                if (dir == ')') dir = '>';
+                else if (dir == '(') dir = '<';
+                if (dir == '>' || dir == '<' || dir == '=') {
+                    NodePtr above, below;
+                    if (dir != '=') {
+                        above = cdScriptLabel(p, readCdLabel(p, dir), at.span);
+                        below = cdScriptLabel(p, readCdLabel(p, dir), at.span);
+                    }
+                    flushMath();
+                    cells.push_back(cdHArrow(p, dir, std::move(above), std::move(below), at.span));
+                    continue;
+                }
+                NodePtr left, right;
+                if (dir == 'V' || dir == 'A') {
+                    left = cdScriptLabel(p, readCdLabel(p, dir), at.span);
+                    right = cdScriptLabel(p, readCdLabel(p, dir), at.span);
+                }
+                math->items.push_back(cdVArrow(p, dir, std::move(left), std::move(right), at.span));
+                flushMath();
+                cells.push_back(p.make<MathListNode>());  // && skips the arrow column
+                continue;
+            }
+            p.parseAtomInto(math->items, StopRow | StopEnd);
+        }
+        while (cells.size() > 1) {
+            auto *l = cells.back()->as<MathListNode>();
+            if (l && l->items.empty()) cells.pop_back();
+            else break;
+        }
+        if (cells.empty()) cells.push_back(p.make<MathListNode>());
+        row.cells = std::move(cells);
+        arr.rows.push_back(std::move(row));
+    }
+}
+
 NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &name)
 {
     const EnvSpec *spec = findEnvironment(name);
@@ -342,6 +530,8 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         } else {
             arrayZeroSkip(*arr);
         }
+        // mathtools starred cases: the second column is text, not math.
+        if (!name.empty() && name.back() == '*' && arr->columns.size() > 1) arr->columns[1].textMode = true;
         break;
     case K::Align:
         if (spec->takesPos) {
@@ -367,9 +557,38 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         arr->colSep = 1.0;
         openupJot(*arr);
         break;
-    case K::Multline:
+    case K::Multline: {
         arr->pattern = ArrayNode::ColumnPattern::Center;
+        arr->multline = true;
         openupJot(*arr);
+        if (name == "multlined") {
+            // [pos][width], [width], or [pos]. pos is t, c or b; anything
+            // else is a dimension (mathtools tests the first optional).
+            auto first = p.parseOptStringArg();
+            auto second = p.parseOptStringArg();
+            auto isPos = [](const std::optional<std::string> &s) {
+                return s && (*s == "t" || *s == "c" || *s == "b");
+            };
+            std::optional<std::string> pos, width;
+            if (isPos(first)) {
+                pos = first;
+                width = second;
+            } else {
+                width = first;
+                if (isPos(second)) pos = second;
+                else if (second && !second->empty()) width = second;
+            }
+            if (pos && !pos->empty()) arr->vAlign = (*pos)[0];
+            if (width && !width->empty()) {
+                std::vector<Token> toks = tokenize("{" + *width + "}");
+                p.ex().pushTokens(toks);
+                if (auto d = p.parseDimenArg(beginTok)) arr->frameWidth = d->value;
+            }
+        }
+        break;
+    }
+    case K::Cd:
+        // Parsed below; the generic cell loop does not understand @>>>.
         break;
     case K::Eqnarray:
         arr->columns = {ColumnSpec{ColumnSpec::Align::Right}, ColumnSpec{ColumnSpec::Align::Center},
@@ -410,13 +629,26 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
     ArrayRow *savedRow = p.currentRow;
     size_t cells = 0;
     bool ended = false;
-    while (!ended) {
+    if (spec->kind == K::Cd) parseCdInto(p, *arr);
+    while (!ended && spec->kind != K::Cd) {
         ArrayRow row;
         consumeHlines(p, row);
         p.currentRow = spec->display ? &row : nullptr;
         if (!spec->display) p.currentRow = nullptr;
+        size_t col = 0;
         while (true) {
-            auto cell = p.parseList(StopAmp | StopRow | StopEnd);
+            NodePtr cell;
+            if (col < arr->columns.size() && arr->columns[col].textMode) {
+                // The space after & is not part of the text (the alignment
+                // template ignores it). A space before \\ is kept.
+                p.ex().skipSpaces();
+                auto text = p.make<TextNode>();
+                p.parseTextInto(*text, {}, std::nullopt, StopAmp | StopRow | StopEnd);
+                cell = std::move(text);
+            } else {
+                cell = p.parseList(StopAmp | StopRow | StopEnd);
+            }
+            ++col;
             row.cells.push_back(std::move(cell));
             if (++cells > p.options().limits.maxArrayCells) {
                 p.currentRow = savedRow;

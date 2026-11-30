@@ -6,6 +6,8 @@
 #include "mathset/mathset.h"
 #include "mathset/svg.h"
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -332,6 +334,108 @@ TEST(layout_text_nested_math)
     CHECK(inl.list.height < nested.list.height - 0.2);
 }
 
+TEST(layout_multline_width)
+{
+    if (!fonts()) return;
+    // No supplied width: the line is the widest row plus \multlinegap on each side.
+    Formula natural = ts("\\begin{multline} a \\\\ bbb \\\\ c \\end{multline}");
+    Formula wide = ts("bbb");
+    CHECK(natural.list.width > wide.list.width + 1.5);
+    TypesetOptions o;
+    o.displayWidth = 12;
+    Formula f = typeset(*fonts(), "\\begin{multline*} a \\\\ bbb \\\\ c \\end{multline*}", o);
+    CHECK_NEAR(f.list.width, 12, 0.02);
+    // Glyphs of the three rows, grouped by baseline.
+    struct G {
+        float x, y;
+    };
+    std::vector<G> gs;
+    for (const auto &it : f.list.items)
+        if (it.type == DisplayItem::Type::Glyph && it.glyph != 0) gs.push_back({it.x, it.y});
+    CHECK(gs.size() >= 3);
+    std::sort(gs.begin(), gs.end(), [](G a, G b) { return a.y < b.y; });
+    // First row (smallest y, the top line) is flush left: one em of \multlinegap.
+    CHECK_NEAR(gs.front().x, 1.0, 0.15);
+    // Last row is flush right.
+    CHECK(gs.back().x > 8);
+}
+
+TEST(layout_cases_star_text)
+{
+    if (!fonts()) return;
+    Formula f = ts("\\begin{cases*} 1 & if $x$ is odd \\\\ 0 & otherwise \\end{cases*}");
+    CHECK_NEAR(f.list.width, 7.322, 0.05);
+    CHECK_NEAR(f.list.height, 1.75, 0.05);
+    // The second column is roman text, so an 'f' glyph comes from a text font.
+    bool textFont = false;
+    for (const auto &it : f.list.items)
+        if (it.type == DisplayItem::Type::Glyph && it.font != 0) textFont = true;
+    CHECK(textFont);
+}
+
+TEST(layout_cramped_clap_makebox)
+{
+    if (!fonts()) return;
+    Formula cr = ts("\\cramped{x^2}");
+    Formula plain = ts("x^2");
+    CHECK(cr.list.height < plain.list.height - 0.02);
+    CHECK_NEAR(cr.list.width, 1.026, 0.02);
+    Formula clap = ts("\\mathclap{abc}");
+    CHECK_NEAR(clap.list.width, 0, 0.001);
+    Formula llap = ts("\\mathllap{abc}x");
+    Formula just = ts("x");
+    CHECK_NEAR(llap.list.width, just.list.width, 0.05);
+    Formula box = ts("\\mathmakebox[2em][l]{x}");
+    CHECK_NEAR(box.list.width, 2, 0.001);
+    CHECK_NEAR(box.list.height, just.list.height, 0.02);
+}
+
+TEST(layout_moustache_stretches)
+{
+    if (!fonts()) return;
+    Formula bare = ts("\\lmoustache");
+    Formula tall = ts("\\left\\lmoustache \\displaystyle\\sum_{i=1}^{n} \\right\\rmoustache");
+    CHECK(tall.list.height > bare.list.height + 0.4);
+    bool mathGlyph = false;
+    for (const auto &it : bare.list.items)
+        if (it.type == DisplayItem::Type::Glyph && it.font == 0 && it.glyph != 0) mathGlyph = true;
+    CHECK(mathGlyph);
+}
+
+TEST(layout_symbol_glyphs)
+{
+    if (!fonts()) return;
+    std::ifstream in(std::string(MATHSET_SOURCE_DIR) + "/tests/corpus/symbols.txt");
+    std::string line, missing;
+    int checked = 0;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        // Each control word on its own, so a missing glyph is not hidden by its neighbours.
+        for (size_t i = 0; i < line.size(); ++i) {
+            if (line[i] != '\\') continue;
+            size_t j = i + 1;
+            if (j < line.size() && line[j] == '\\') continue;
+            std::string name;
+            if (j < line.size() && std::isalpha(static_cast<unsigned char>(line[j]))) {
+                while (j < line.size() && std::isalpha(static_cast<unsigned char>(line[j]))) name += line[j++];
+            } else if (j < line.size()) {
+                name = line.substr(j, 1);
+            }
+            if (name.empty()) continue;
+            Formula f = ts("\\" + name);
+            ++checked;
+            if (f.hasErrors()) continue;  // needs an argument, or is not a symbol
+            for (const auto &it : f.list.items) {
+                if (it.type == DisplayItem::Type::Glyph && it.glyph == 0) missing += " \\" + name;
+            }
+            i = j - 1;
+        }
+    }
+    if (!missing.empty()) std::cerr << "  missing glyphs:" << missing << "\n";
+    CHECK(missing.empty());
+    CHECK(checked > 100);
+}
+
 TEST(layout_cjk_fallback)
 {
     if (!fonts()) return;
@@ -411,7 +515,7 @@ TEST(layout_golden_lualatex)
         if (dw <= tol && dh <= tol && dd <= tol) ++within;
     }
     std::cerr << "  golden (lualatex): " << within << "/" << total << " within " << tol << "em\n";
-    constexpr int kFloor = 684;
+    constexpr int kFloor = 699;
     CHECK(within >= kFloor);
 }
 

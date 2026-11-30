@@ -47,3 +47,4 @@ A \xtwoheadrightarrow{\pi} B
 \begin{CD} A @>f>> B \\ @VgVV @VVhV \\ C @>>k> D \end{CD}
 @inline A\xrightarrow{f}B
 @inline \overbrace{a+b}^{2}
+\begin{CD} A @<<< B \\ @AAA @| \\ C @= D \end{CD}

@@ -759,11 +759,13 @@ static void appendText(Parser &p, TextNode &node, const TextStyle &style, const 
     node.items.push_back(std::move(run));
 }
 
-void Parser::parseTextInto(TextNode &node, TextStyle style, std::optional<Color> color, int)
+void Parser::parseTextInto(TextNode &node, TextStyle style, std::optional<Color> color, unsigned stops)
 {
     while (true) {
         const Token &t = ex_.peek();
         if (t.isEnd() || t.isChar(Cat::EndGroup) || t.isCommand(kEndArg)) return;
+        // cases* text cells end at & / \\ / \end without consuming them.
+        if (stops && isStop(t, stops)) return;
         Token x = ex_.next();
         if (x.type == Token::Type::Char) {
             switch (x.cat) {

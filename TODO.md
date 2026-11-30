@@ -65,8 +65,11 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
 - [x] `dcases`/`drcases` row gap 0.16em (tall display rows; height and depth
       now match). `\idotsint` kern −5.5mu (within 0.02em). `\Eqqcolon` defined as
       `=\mkern-1.2mu\dblcolon` (it was an error node).
-- [ ] Remaining oracle mismatch classes: `\cancel` heights (cancel.sty's
-      vcenter/raise; still ~0.17–0.27em), `\bm`/`\boldsymbol` on a few
+- [x] `\cancel` / `\bcancel` / `\xcancel` / `\cancelto` use cancel.sty's
+      picture-mode slope, vcenter and raise. `\cancel{x}` is 0.716/0.034 em,
+      matching LuaLaTeX. `\cancelto` is within 0.04 em (the line-font
+      arrowhead is approximated as 0.25 em along the vector).
+- [ ] Remaining oracle mismatch classes: `\bm`/`\boldsymbol` on a few
       multi-symbol formulas, `\mathit` words (−0.16em, text-italic kerning),
       `\mathbbm` (bbm font, not comparable), `\Coloneqq` (+0.87em; unicode-math
       uses U+2A74, which is wider here than in the LuaLaTeX run — the mathtools
@@ -86,11 +89,16 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
 - [ ] Hook parse diagnostics into the editor (spans are byte offsets into the source)
 
 ### Coverage gaps (MathJax TeX input)
-- [ ] mathtools: `\cramped`, `\splitfrac`/`\splitdfrac`, `\adjustlimits`, `multlined`,
-      `\mathmakebox`, `cases*` (text second column), `\shortintertext`
-- [ ] amscd `CD` environment
-- [ ] `\raisebox`, `\raise`/`\lower`, `\vcenter`; `\bbox`, `\enclose`, `\ketbra`
-- [ ] `\uproot`/`\leftroot`; `\overbracket` optional arguments
+- [x] mathtools: `\cramped`, `\splitfrac`/`\splitdfrac`, `\adjustlimits`, `multlined`,
+      `\mathmakebox`, `cases*`/`dcases*` (text second column). Still open: `\shortintertext`
+- [x] amscd `CD` (`@>>>`, `@<<<`, `@VVV`, `@AAA`, `@=`, `@|`, labels). The
+      LuaLaTeX oracle (unicode-math) measures this differently from amscd.sty;
+      the box matches a plain amscd showbox (about 5.61 × 3.26 × 2.76 em).
+- [x] `\ketbra` / `\Ketbra` (MathJax braket; braket.sty has no `\ketbra`).
+      `\lmoustache` / `\rmoustache` stretch from the brace assembly (Latin
+      Modern Math has no U+23B0/U+23B1).
+- [ ] `\raisebox`, `\raise`/`\lower`, `\vcenter`; `\bbox`, `\enclose`
+- [x] `\uproot`/`\leftroot` (mu shifts on the radical index). Still open: `\overbracket` optional arguments
 - [ ] `\boldsymbol` for non-alphanumerics; `\mathcal` vs `\mathscr`
 - [ ] Size commands inside `\text{...}` (math-mode sizes work)
 
@@ -110,7 +118,10 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
       is clean.
 - [ ] `flac` (flattened accents over tall bases)
 - [ ] Inter-atom spacing across `\middle`
-- [ ] `multline`/`gather` with a real line width (needs a width option)
+- [x] `multline` / `multline*` / `multlined`: `TypesetOptions::displayWidth`
+      (em). 0 uses the widest row plus `\multlinegap` (10pt) on each side.
+      First row flush left, last flush right, middle rows centred. See
+      docs/integration.md. `gather` still has no line-width spreading.
 - [ ] Line breaking of long inline formulas (only if open-typora needs it)
 
 ### Testing / tooling
