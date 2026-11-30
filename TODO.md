@@ -52,15 +52,21 @@ Status legend: [x] done, [~] partial, [ ] not started. Keep this file current.
       subscripts, charges, isotopes, `->`/`<-`/`<=>`/`<->`/`<=>>` with labels,
       states, bonds, stoichiometric coefficients, `\pu` numbers and units).
       Reaction arrows are 2em, matching mhchem.sty. Corpus `\ce` formulas are
-      within 0.05em of LuaLaTeX. Oracle agreement 657 → 673 / 761; golden floor 668.
+      within 0.05em of LuaLaTeX. With the dcases, `\idotsint` and `\Eqqcolon`
+      fixes, oracle agreement is 677 / 761; golden floor 672.
 - [x] **x-arrow paddings per arrow type**: per-command `\ext@arrow` pads and
       `\arrowfill@` minimum widths in `Layouter::extArrow` (measured with `showbox.py`).
       `\xmapsto` draws a bar in the U+0037 mapstochar slot instead of the digit unicode-math
       uses. Oracle agreement 647 → 657 / 761; golden floor 650.
-- [ ] Remaining oracle mismatch classes (run `compare.py`): `\cancel` heights (cancel.sty box),
-      `dcases` row spacing (-0.08em; LuaTeX shows \lineskip 4pt between tall rows), `\bm`/
-      `\boldsymbol` widths, `\mathit` words, `\mathbbm` (bbm font in LaTeX, not comparable),
-      `\Coloneqq` (mathtools builds it from colons), `\idotsint`, `\varinjlim` depth.
+- [x] `dcases`/`drcases` row gap 0.16em (tall display rows; height and depth
+      now match). `\idotsint` kern −5.5mu (within 0.02em). `\Eqqcolon` defined as
+      `=\mkern-1.2mu\dblcolon` (it was an error node).
+- [ ] Remaining oracle mismatch classes: `\cancel` heights (cancel.sty's
+      vcenter/raise; still ~0.17–0.27em), `\bm`/`\boldsymbol` on a few
+      multi-symbol formulas, `\mathit` words (−0.16em, text-italic kerning),
+      `\mathbbm` (bbm font, not comparable), `\Coloneqq` (+0.87em; unicode-math
+      uses U+2A74, which is wider here than in the LuaLaTeX run — the mathtools
+      colon construction is wider still). `\varinjlim` depth.
       Known oracle artifacts (do not chase): `align*`/`gather*`/`equation*`/`multline*`
       (oracle measures differently), bare `a\over b` (oracle's \displaystyle goes in the
       numerator), `\pmod`/`\pod` (oracle not in display mode), `\mathbf{\Omega}` (missing glyph in

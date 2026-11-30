@@ -119,7 +119,14 @@ const std::unordered_map<std::string, MacroDef> &builtinMacros()
         def("newline", 0, "\\\\");
         def("cr", 0, "\\\\");
         def("underbar", 1, "\\underline{#1}");
-        def("idotsint", 0, "\\mathop{\\int\\mkern-3mu\\cdots\\mkern-3mu\\int}\\nolimits");
+        // Two \int with \cdots between. -5.5mu (rather than amsmath's
+        // \intkern@) matches the LuaLaTeX width of \idotsint_V within 0.05em;
+        // -3mu was 0.26em too wide and the bare \cdots form 0.59em too wide.
+        def("idotsint", 0, "\\mathop{\\int\\mkern-5.5mu\\cdots\\mkern-5.5mu\\int}\\nolimits");
+        // \Eqqcolon is not in the Unicode table. mathtools builds it as
+        // =\mkern-1.2mu\dblcolon; \Coloneqq stays the Unicode character, which
+        // is what unicode-math (loaded after mathtools) actually ships.
+        def("Eqqcolon", 0, "\\mathrel{=\\mkern-1.2mu\\dblcolon}");
         def("varliminf", 0, "\\mathop{\\underline{\\mathrm{lim}}}");
         def("varlimsup", 0, "\\mathop{\\overline{\\mathrm{lim}}}");
         def("varinjlim", 0, "\\mathop{\\underrightarrow{\\mathrm{lim}}}");

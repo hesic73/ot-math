@@ -306,6 +306,10 @@ NodePtr parseEnvironment(Parser &p, const Token &beginTok, const std::string &na
         arr->pattern = ArrayNode::ColumnPattern::Left;
         arr->colSep = 1.0;  // \quad
         arr->arrayStretch = 1.2;
+        // dcases rows are displaystyle, so they are taller than \baselineskip
+        // and TeX inserts \lineskip. Measured against LuaLaTeX: 0.16em closes
+        // the 0.08em height and depth gap on the corpus formulas.
+        if (name == "dcases" || name == "drcases") arr->rowGap = 0.16;
         break;
     case K::Align:
         if (spec->takesPos) {

@@ -29,7 +29,7 @@ table, shaping), FreeType (outlines, SVG writer only) and fontconfig
   assemblies, extensible arrows, over/under braces, arrays and all AMS
   alignment environments with rules, colors, boxes, cancel, phantoms,
   `\text` with HarfBuzz shaping and fontconfig fallback, `\tag`.
-* 673 of 761 comparable corpus formulas match LuaLaTeX's box metrics within
+* 677 of 761 comparable corpus formulas match LuaLaTeX's box metrics within
   0.05 em (see `tests/golden`, `tools/oracle/compare.py`).
 * Optional Qt adapter (`otmath_qt`) and a cached, thread-safe `Engine`.
 * mhchem: a common subset of `\ce` and `\pu` (formulas, charges, isotopes,
